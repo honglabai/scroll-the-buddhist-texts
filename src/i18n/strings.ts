@@ -562,6 +562,11 @@ const KO_STRINGS: AppStrings = {
       'bd-buddha': '햇살 속 참선 부처님',
       'bd-moon': '호수에 비친 고요한 달빛',
       'bd-river': '안개 낀 산수와 강물',
+      'bd-lantern': '산사 마당의 연등 물결',
+      'bd-incense': '고목 법당과 피어오르는 향',
+      'bd-bell': '새벽 안개 속 범종',
+      'bd-pagoda': '천년 산사의 고요한 석탑',
+      'bd-waterfall': '깊은 숲 청정한 폭포수',
     },
     pageNames: {
       today: '오늘',
@@ -917,6 +922,11 @@ const EN_STRINGS: AppStrings = {
       'bd-buddha': 'Sunlit Meditating Buddha',
       'bd-moon': 'Moonlight Over Still Water',
       'bd-river': 'Misty Peaks & Still River',
+      'bd-lantern': 'Twilight Temple Lotus Lanterns',
+      'bd-incense': 'Morning Sunbeams & Incense',
+      'bd-bell': 'Dawn Bronze Temple Bell',
+      'bd-pagoda': 'Ancient Stone Pagoda',
+      'bd-waterfall': 'Pure Mountain Waterfall',
     },
     pageNames: {
       today: 'Today',

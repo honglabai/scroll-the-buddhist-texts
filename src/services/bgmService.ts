@@ -1,6 +1,12 @@
 import { Platform } from 'react-native';
 
-const BGM_TRACKS = ['/audio/bgm-1.mp3', '/audio/bgm-2.mp3'] as const;
+const BGM_TRACKS = [
+  '/audio/bgm-1.mp3',
+  '/audio/bgm-2.mp3',
+  '/audio/bgm-3.mp3',
+  '/audio/bgm-4.mp3',
+  '/audio/bgm-5.mp3',
+] as const;
 const BGM_VOLUME = 0.42;
 
 class BgmController {

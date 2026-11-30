@@ -210,7 +210,12 @@ export type ArtworkPresetId =
   | 'bd-candle'
   | 'bd-buddha'
   | 'bd-moon'
-  | 'bd-river';
+  | 'bd-river'
+  | 'bd-lantern'
+  | 'bd-incense'
+  | 'bd-bell'
+  | 'bd-pagoda'
+  | 'bd-waterfall';
 
 export interface AppSettings {
   appLanguage: AppLanguage;
