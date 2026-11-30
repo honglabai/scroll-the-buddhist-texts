@@ -222,6 +222,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -286,6 +289,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -317,6 +323,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -344,6 +353,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -377,6 +389,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -415,6 +430,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -464,6 +482,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -490,6 +511,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
@@ -532,6 +556,9 @@ export default function MyScreen() {
                   style={[
                     styles.choiceBtn,
                     {
+                      flex: 0,
+                      minWidth: 58,
+                      paddingHorizontal: 12,
                       backgroundColor: active ? palette.coral : palette.surfaceElevated,
                       borderColor: active ? palette.coral : palette.border,
                     },
