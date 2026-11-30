@@ -272,6 +272,10 @@ export interface AppStrings {
     pageNames: Record<PageArtworkKey, string>;
   };
   shortCard: {
+    bgmOn: string;
+    bgmOff: string;
+    bgmTurnOn: string;
+    bgmTurnOff: string;
     like: string;
     note: string;
     listen: string;
@@ -569,6 +573,10 @@ const KO_STRINGS: AppStrings = {
     },
   },
   shortCard: {
+    bgmOn: '음악',
+    bgmOff: '꺼짐',
+    bgmTurnOn: '배경음악 켜기',
+    bgmTurnOff: '배경음악 끄기',
     like: '찜',
     note: '기록',
     listen: '낭독',
@@ -920,6 +928,10 @@ const EN_STRINGS: AppStrings = {
     },
   },
   shortCard: {
+    bgmOn: 'Music',
+    bgmOff: 'Muted',
+    bgmTurnOn: 'Turn on background music',
+    bgmTurnOff: 'Turn off background music',
     like: 'Like',
     note: 'Note',
     listen: 'Listen',

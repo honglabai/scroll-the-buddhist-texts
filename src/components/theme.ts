@@ -77,6 +77,20 @@ export const KEEP_ALL_TEXT_PROPS: Pick<TextProps, 'lineBreakStrategyIOS' | 'text
     default: {},
   }) as Pick<TextProps, 'lineBreakStrategyIOS' | 'textBreakStrategy'>;
 
+export const OUTLINED_WHITE_TEXT_STYLE: TextStyle = Platform.select({
+  web: {
+    color: '#FFFFFF',
+    textShadow:
+      '-1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 2px 6px rgba(0,0,0,0.85)',
+  } as unknown as TextStyle,
+  default: {
+    color: '#FFFFFF',
+    textShadowColor: '#000000',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+}) as TextStyle;
+
 export function getFontSize(level: FontScaleLevel): number {
   return FONT_SCALE_MAP[level] ?? 24;
 }

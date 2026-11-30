@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +19,7 @@ import { StudyModal } from '../../src/components/StudyModal';
 import { VerseCard } from '../../src/components/VerseCard';
 import { ViralShareModal } from '../../src/components/ViralShareModal';
 import { resolvePageArtwork } from '../../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE } from '../../src/components/theme';
+import { MIN_TOUCH_SIZE, OUTLINED_WHITE_TEXT_STYLE } from '../../src/components/theme';
 import { TOPICS } from '../../src/domain/readingRules';
 import { useApp, type FeedItem } from '../../src/features/app/AppProvider';
 import {
@@ -29,6 +29,7 @@ import {
   getLocalizedTranslator,
   getLocalizedWorkTitle,
 } from '../../src/i18n/strings';
+import { bgmController } from '../../src/services/bgmService';
 
 type PickerTab = 'chapter' | 'work' | 'edition' | 'topic';
 
@@ -75,6 +76,29 @@ export default function ScrollReaderScreen() {
   const [noteItem, setNoteItem] = useState<FeedItem | null>(null);
   const [viralItem, setViralItem] = useState<FeedItem | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => bgmController.isEnabled());
+
+  useEffect(() => bgmController.subscribe(setBgmEnabled), []);
+
+  useFocusEffect(
+    useCallback(() => {
+      bgmController.setScreenActive(true);
+      const onVis = () => {
+        if (typeof document !== 'undefined') {
+          bgmController.setScreenActive(!document.hidden);
+        }
+      };
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVis);
+      }
+      return () => {
+        if (Platform.OS === 'web' && typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVis);
+        }
+        bgmController.setScreenActive(false);
+      };
+    }, [])
+  );
 
   const flatListRef = useRef<FlatList<FeedItem>>(null);
   const bookmarkedIds = useMemo(() => new Set(bookmarks.map((b) => b.segmentId)), [bookmarks]);
@@ -168,8 +192,8 @@ export default function ScrollReaderScreen() {
   }
 
   const isDark = palette.mode === 'dark';
-  const pillBg = 'rgba(17, 26, 21, 0.72)';
-  const pillBorder = 'rgba(255,255,255,0.16)';
+  const pillBg = 'rgba(0, 0, 0, 0.44)';
+  const pillBorder = 'rgba(0, 0, 0, 0.85)';
   const currentWorkTitle = currentWork ? getLocalizedWorkTitle(currentWork, appLanguage) : '';
   const shortWorkTitle = currentWorkTitle.replace(/\s*\(.*\)/, '');
   const activeTopicDisplay = activeTopic ? getLocalizedTopicLabel(activeTopic, appLanguage) : null;
@@ -211,7 +235,7 @@ export default function ScrollReaderScreen() {
               accessibilityLabel={appLanguage === 'ko' ? 'Switch to English' : '한국어로 전환'}
               style={[styles.pillBtn, styles.softShadow, { backgroundColor: pillBg, borderColor: pillBorder }]}
             >
-              <Text style={[styles.pillText, { color: '#FFFFFF' }]}>
+              <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
                 {strings.scrollUi.langBadge}
               </Text>
             </Pressable>
@@ -264,7 +288,7 @@ export default function ScrollReaderScreen() {
                 { backgroundColor: pillBg, borderColor: pillBorder },
               ]}
             >
-              <Text style={[styles.pillText, styles.selectorText, { color: '#FFFFFF' }]} numberOfLines={1}>
+              <Text style={[styles.pillText, styles.selectorText, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
                 {selectorChipLabel}
               </Text>
               <Ionicons name="chevron-down" size={16} color="#FFFFFF" />
@@ -364,6 +388,7 @@ export default function ScrollReaderScreen() {
                 total={feedItems.length}
                 cardHeight={feedHeight}
                 topInset={Math.max(insets.top, 10)}
+                bottomInset={68 + insets.bottom}
                 palette={palette}
                 appLanguage={appLanguage}
                 fontScaleLevel={settings.fontScaleLevel}
@@ -372,9 +397,11 @@ export default function ScrollReaderScreen() {
                 isBookmarked={bookmarkedIds.has(item.segment.id)}
                 noteCount={noteCountMap.get(item.segment.id) ?? 0}
                 isTtsActive={ttsActiveSegmentId === item.segment.id}
+                isBgmEnabled={bgmEnabled}
                 scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
                 canGoNext={index < feedItems.length - 1}
                 onNext={() => scrollToIndex(index + 1)}
+                onToggleBgm={() => bgmController.toggle()}
                 onToggleBookmark={() =>
                   toggleBookmark(item.segment.id, item.edition.id, strings.saved.defaultFolder)
                 }

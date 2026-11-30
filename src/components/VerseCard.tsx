@@ -26,6 +26,7 @@ import {
   KEEP_ALL_TEXT_PROPS,
   KEEP_ALL_TEXT_STYLE,
   MIN_TOUCH_SIZE,
+  OUTLINED_WHITE_TEXT_STYLE,
   type ThemePalette,
 } from './theme';
 
@@ -35,6 +36,7 @@ interface VerseCardProps {
   total: number;
   cardHeight: number;
   topInset: number;
+  bottomInset?: number;
   extraTopOffset?: number;
   palette: ThemePalette;
   appLanguage?: AppLanguage;
@@ -44,9 +46,11 @@ interface VerseCardProps {
   isBookmarked: boolean;
   noteCount: number;
   isTtsActive: boolean;
+  isBgmEnabled?: boolean;
   scenicBackdropActive?: boolean;
   canGoNext: boolean;
   onNext: () => void;
+  onToggleBgm?: () => void;
   onToggleBookmark: () => void;
   onOpenStudy: () => void;
   onOpenNote: () => void;
@@ -60,6 +64,7 @@ export function VerseCard({
   total,
   cardHeight,
   topInset,
+  bottomInset = 68,
   extraTopOffset = 0,
   palette,
   appLanguage = 'ko',
@@ -69,8 +74,10 @@ export function VerseCard({
   isBookmarked,
   noteCount,
   isTtsActive,
+  isBgmEnabled = true,
   canGoNext,
   onNext,
+  onToggleBgm,
   onToggleBookmark,
   onOpenStudy,
   onOpenNote,
@@ -130,192 +137,215 @@ export function VerseCard({
   const topHeaderClearance = topInset + 52 + extraTopOffset;
 
   return (
-    <View style={[styles.fullContainer, { height: cardHeight, paddingTop: topHeaderClearance }]}>
-      {/* Unified Fullscreen Vertical Shorts Card */}
-      <View style={[styles.shortsCard, { backgroundColor: cardTheme.panelBg }]}>
-        {/* Top Atmospheric Thematic Artwork */}
-        <View style={[styles.artworkStage, { height: isCompact ? '38%' : '42%' }]}>
-          <Image source={cardTheme.image} style={styles.artworkImage} resizeMode="cover" />
-          {Platform.OS === 'web' ? (
-            <View
-              pointerEvents="none"
-              style={[
-                styles.imageFeather,
-                {
-                  backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 45%, ${cardTheme.panelBg} 100%)`,
-                } as unknown as Record<string, unknown>,
-              ]}
-            />
-          ) : (
-            <View
-              pointerEvents="none"
-              style={[styles.imageFeatherNative, { backgroundColor: cardTheme.panelBg, opacity: 0.45 }]}
-            />
-          )}
+    <View style={[styles.fullContainer, { height: cardHeight }]}>
+      {/* Full-Screen App Background Artwork extending behind top controls and transparent bottom bar */}
+      <Image source={cardTheme.image} style={styles.fullBleedBgImage} resizeMode="cover" />
+      {Platform.OS === 'web' ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.fullBleedScrim,
+            {
+              backgroundImage:
+                'linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.20) 32%, rgba(0,0,0,0.46) 66%, rgba(0,0,0,0.72) 100%)',
+            } as unknown as Record<string, unknown>,
+          ]}
+        />
+      ) : (
+        <View
+          pointerEvents="none"
+          style={[styles.fullBleedScrim, { backgroundColor: 'rgba(10, 14, 12, 0.44)' }]}
+        />
+      )}
 
-          {/* Discreet Counter + Draft Status Pill Top-Left inside Card Image */}
-          <View pointerEvents="none" style={styles.cardTopOverlayRow}>
-            <View style={styles.counterBadge}>
-              <Text style={styles.counterBadgeText}>
-                {index + 1} / {total}
-              </Text>
-            </View>
+      {/* Discreet Counter + Draft Status Pill below Floating Top Bar */}
+      <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 4 }]}>
+        <View style={styles.counterBadge}>
+          <Text style={[styles.counterBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
+            {index + 1} / {total}
+          </Text>
+        </View>
+        {hasParaphrase && (
+          <View style={styles.draftBadge}>
+            <Text style={[styles.draftBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
+              {strings.shortCard.draftBadge}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Full-Screen Content Stage */}
+      <View
+        style={[
+          styles.contentStage,
+          {
+            paddingTop: topHeaderClearance + 42,
+            paddingBottom: bottomInset + 36,
+          },
+        ]}
+      >
+        <View style={styles.centeredPassage}>
+          {/* Topic Subtitle */}
+          <Text
+            style={[styles.topicCaption, OUTLINED_WHITE_TEXT_STYLE]}
+            numberOfLines={1}
+          >
+            {topicLabel}
+          </Text>
+
+          {/* Centered Hero Scripture Passage / Teaching */}
+          <Pressable
+            onPress={() => setLongReadOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${topicLabel}. ${primaryQuoteText}`}
+            style={styles.quotePressable}
+          >
+            <Text
+              {...KEEP_ALL_TEXT_PROPS}
+              numberOfLines={showFullTranslation ? (isCompact ? 8 : 9) : isCompact ? 5 : 6}
+              ellipsizeMode="tail"
+              style={[
+                styles.quoteBody,
+                KEEP_ALL_TEXT_STYLE,
+                OUTLINED_WHITE_TEXT_STYLE,
+                {
+                  fontSize: displayFontSize,
+                  lineHeight: displayLineHeight,
+                  fontFamily,
+                },
+              ]}
+            >
+              {primaryQuoteText}
+            </Text>
+          </Pressable>
+
+          {/* Source Reference & Page Attribution */}
+          <Text
+            {...KEEP_ALL_TEXT_PROPS}
+            style={[styles.sourceCitation, KEEP_ALL_TEXT_STYLE, OUTLINED_WHITE_TEXT_STYLE]}
+            numberOfLines={2}
+          >
+            {sourceRef}
+          </Text>
+
+          {/* Quick Inline Expansion Chips (Full Translation / Full Modal / Original Text) */}
+          <View style={styles.inlineToggleRow}>
             {hasParaphrase && (
-              <View style={styles.draftBadge}>
-                <Text style={styles.draftBadgeText}>{strings.shortCard.draftBadge}</Text>
-              </View>
+              <Pressable
+                onPress={() => setShowFullTranslation((v) => !v)}
+                accessibilityRole="button"
+                style={styles.inlineChip}
+              >
+                <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
+                  {showFullTranslation
+                    ? strings.shortCard.hideFullTranslation
+                    : strings.shortCard.fullTranslation}
+                </Text>
+              </Pressable>
+            )}
+            {(isVeryLong || Boolean(item.originalText)) && (
+              <Pressable
+                onPress={() => setLongReadOpen(true)}
+                accessibilityRole="button"
+                style={styles.inlineChip}
+              >
+                <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
+                  {item.originalText
+                    ? strings.shortCard.originalLabel
+                    : strings.scrollUi.fullScreenView}
+                </Text>
+              </Pressable>
             )}
           </View>
         </View>
 
-        {/* Bottom Tinted Sanctuary Card Content Stage */}
-        <View style={[styles.contentStage, { backgroundColor: cardTheme.panelBg }]}>
-          <View style={styles.centeredPassage}>
-            {/* Topic Subtitle */}
-            <Text style={[styles.topicCaption, { color: cardTheme.accentText }]} numberOfLines={1}>
-              {topicLabel}
+        {/* Bottom-Center Next Passage / Vertical Swipe Affordance above Transparent Tab Bar */}
+        {canGoNext && (
+          <Pressable
+            onPress={onNext}
+            accessibilityRole="button"
+            accessibilityLabel={strings.shortCard.swipeNextHint}
+            style={[styles.bottomSwipeCue, { bottom: bottomInset + 8 }]}
+          >
+            <Ionicons name="chevron-up" size={16} color="#FFFFFF" style={{ marginBottom: -4 }} />
+            <Text style={[styles.bottomSwipeText, OUTLINED_WHITE_TEXT_STYLE]}>
+              {strings.shortCard.swipeNextHint}
             </Text>
+          </Pressable>
+        )}
+      </View>
 
-            {/* Centered Hero Scripture Passage / Teaching */}
-            <Pressable
-              onPress={() => setLongReadOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`${topicLabel}. ${primaryQuoteText}`}
-              style={styles.quotePressable}
-            >
-              <Text
-                {...KEEP_ALL_TEXT_PROPS}
-                numberOfLines={showFullTranslation ? (isCompact ? 8 : 9) : isCompact ? 5 : 6}
-                ellipsizeMode="tail"
-                style={[
-                  styles.quoteBody,
-                  KEEP_ALL_TEXT_STYLE,
-                  {
-                    fontSize: displayFontSize,
-                    lineHeight: displayLineHeight,
-                    fontFamily,
-                  },
-                ]}
-              >
-                {primaryQuoteText}
-              </Text>
-            </Pressable>
-
-            {/* Source Reference & Page Attribution */}
-            <Text
-              {...KEEP_ALL_TEXT_PROPS}
-              style={[styles.sourceCitation, KEEP_ALL_TEXT_STYLE, { color: cardTheme.subText }]}
-              numberOfLines={2}
-            >
-              {sourceRef}
-            </Text>
-
-            {/* Quick Inline Expansion Chips (Full Translation / Full Modal / Original Text) */}
-            <View style={styles.inlineToggleRow}>
-              {hasParaphrase && (
-                <Pressable
-                  onPress={() => setShowFullTranslation((v) => !v)}
-                  accessibilityRole="button"
-                  style={styles.inlineChip}
-                >
-                  <Text style={styles.inlineChipText}>
-                    {showFullTranslation
-                      ? strings.shortCard.hideFullTranslation
-                      : strings.shortCard.fullTranslation}
-                  </Text>
-                </Pressable>
-              )}
-              {(isVeryLong || Boolean(item.originalText)) && (
-                <Pressable
-                  onPress={() => setLongReadOpen(true)}
-                  accessibilityRole="button"
-                  style={styles.inlineChip}
-                >
-                  <Text style={styles.inlineChipText}>
-                    {item.originalText
-                      ? strings.shortCard.originalLabel
-                      : strings.scrollUi.fullScreenView}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-
-          {/* Bottom-Center Next Passage / Vertical Swipe Affordance */}
-          {canGoNext && (
-            <Pressable
-              onPress={onNext}
-              accessibilityRole="button"
-              accessibilityLabel={strings.shortCard.swipeNextHint}
-              style={styles.bottomSwipeCue}
-            >
-              <Ionicons name="chevron-up" size={16} color="rgba(255,255,255,0.85)" style={{ marginBottom: -4 }} />
-              <Text style={styles.bottomSwipeText}>{strings.shortCard.swipeNextHint}</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {/* Right-Side Vertical Viral & Engagement Rail (YouTube Shorts / Reels UX) */}
-        <View
-          style={[
-            styles.rightViralRail,
-            {
-              bottom: isCompact ? 12 : 18,
-              gap: isCompact ? 6 : 9,
-            },
-          ]}
-        >
+      {/* Right-Side Vertical Viral & Engagement Rail (Music Toggle at Top) */}
+      <View
+        style={[
+          styles.rightViralRail,
+          {
+            bottom: bottomInset + (isCompact ? 8 : 14),
+            gap: isCompact ? 5 : 8,
+          },
+        ]}
+      >
+        {onToggleBgm && (
           <ShortsActionButton
-            icon={isBookmarked ? 'heart' : 'heart-outline'}
-            label={strings.shortCard.like}
-            iconColor={isBookmarked ? '#FF7566' : '#FFFFFF'}
+            icon={isBgmEnabled ? 'musical-notes' : 'volume-mute-outline'}
+            label={isBgmEnabled ? strings.shortCard.bgmOn : strings.shortCard.bgmOff}
+            iconColor={isBgmEnabled ? '#98E8B9' : '#FFFFFF'}
             compact={isCompact}
-            onPress={onToggleBookmark}
-            accessibilityLabel={isBookmarked ? strings.card.liked : strings.card.like}
+            onPress={onToggleBgm}
+            accessibilityLabel={isBgmEnabled ? strings.shortCard.bgmTurnOff : strings.shortCard.bgmTurnOn}
           />
+        )}
 
-          <ShortsActionButton
-            icon={noteCount > 0 ? 'bookmark' : 'bookmark-outline'}
-            label={strings.shortCard.note}
-            iconColor={noteCount > 0 ? '#F3CE84' : '#FFFFFF'}
-            badge={noteCount > 0 ? noteCount : undefined}
-            badgeColor={palette.coral}
-            compact={isCompact}
-            onPress={onOpenNote}
-            accessibilityLabel={strings.card.note}
-          />
+        <ShortsActionButton
+          icon={isBookmarked ? 'heart' : 'heart-outline'}
+          label={strings.shortCard.like}
+          iconColor={isBookmarked ? '#FF7566' : '#FFFFFF'}
+          compact={isCompact}
+          onPress={onToggleBookmark}
+          accessibilityLabel={isBookmarked ? strings.card.liked : strings.card.like}
+        />
 
-          <ShortsActionButton
-            icon={isTtsActive ? 'stop-circle' : 'volume-medium-outline'}
-            label={strings.shortCard.listen}
-            iconColor={isTtsActive ? '#FF7566' : '#FFFFFF'}
-            dimmed={!ttsAllowed}
-            compact={isCompact}
-            onPress={onToggleTts}
-            accessibilityLabel={isTtsActive ? strings.card.ttsStop : strings.card.ttsPlay}
-          />
+        <ShortsActionButton
+          icon={noteCount > 0 ? 'bookmark' : 'bookmark-outline'}
+          label={strings.shortCard.note}
+          iconColor={noteCount > 0 ? '#F3CE84' : '#FFFFFF'}
+          badge={noteCount > 0 ? noteCount : undefined}
+          badgeColor={palette.coral}
+          compact={isCompact}
+          onPress={onOpenNote}
+          accessibilityLabel={strings.card.note}
+        />
 
-          <ShortsActionButton
-            icon="book-outline"
-            label={strings.shortCard.study}
-            iconColor="#FFFFFF"
-            compact={isCompact}
-            onPress={onOpenStudy}
-            accessibilityLabel={strings.study.title}
-          />
+        <ShortsActionButton
+          icon={isTtsActive ? 'stop-circle' : 'volume-medium-outline'}
+          label={strings.shortCard.listen}
+          iconColor={isTtsActive ? '#FF7566' : '#FFFFFF'}
+          dimmed={!ttsAllowed}
+          compact={isCompact}
+          onPress={onToggleTts}
+          accessibilityLabel={isTtsActive ? strings.card.ttsStop : strings.card.ttsPlay}
+        />
 
-          <ShortsActionButton
-            icon="share-social-outline"
-            label={strings.shortCard.share}
-            iconColor="#FFFFFF"
-            compact={isCompact}
-            onPress={onOpenViralCard}
-            accessibilityLabel={strings.card.forward}
-          />
+        <ShortsActionButton
+          icon="book-outline"
+          label={strings.shortCard.study}
+          iconColor="#FFFFFF"
+          compact={isCompact}
+          onPress={onOpenStudy}
+          accessibilityLabel={strings.study.title}
+        />
 
-          <View style={styles.percentBadge} accessibilityLabel={`${progressPct}%`}>
-            <Text style={styles.percentBadgeText}>{progressPct}%</Text>
-          </View>
+        <ShortsActionButton
+          icon="share-social-outline"
+          label={strings.shortCard.share}
+          iconColor="#FFFFFF"
+          compact={isCompact}
+          onPress={onOpenViralCard}
+          accessibilityLabel={strings.card.forward}
+        />
+
+        <View style={styles.percentBadge} accessibilityLabel={`${progressPct}%`}>
+          <Text style={[styles.percentBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>{progressPct}%</Text>
         </View>
       </View>
 
@@ -450,7 +480,7 @@ function ShortsActionButton({
           </View>
         )}
       </View>
-      <Text style={styles.shortsBtnLabel} numberOfLines={1}>
+      <Text style={[styles.shortsBtnLabel, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -460,56 +490,40 @@ function ShortsActionButton({
 const styles = StyleSheet.create({
   fullContainer: {
     width: '100%',
-    paddingHorizontal: 10,
-    paddingBottom: 10,
-    backgroundColor: 'transparent',
-  },
-  shortsCard: {
-    flex: 1,
-    borderRadius: 24,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  artworkStage: {
-    width: '100%',
     position: 'relative',
     overflow: 'hidden',
+    backgroundColor: '#0E1512',
   },
-  artworkImage: {
+  fullBleedBgImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
   },
-  imageFeather: {
+  fullBleedScrim: {
     position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    height: 64,
-  },
-  imageFeatherNative: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 24,
   },
   cardTopOverlayRow: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
+    left: 14,
+    right: 14,
+    zIndex: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   counterBadge: {
-    backgroundColor: 'rgba(15, 20, 17, 0.62)',
+    backgroundColor: 'rgba(0, 0, 0, 0.44)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.85)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -520,12 +534,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   draftBadge: {
-    backgroundColor: 'rgba(15, 20, 17, 0.56)',
+    backgroundColor: 'rgba(0, 0, 0, 0.44)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.85)',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
   draftBadgeText: {
     color: 'rgba(255,255,255,0.88)',
@@ -574,31 +588,30 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   inlineChip: {
-    backgroundColor: 'rgba(0,0,0,0.22)',
+    backgroundColor: 'rgba(0,0,0,0.44)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(0,0,0,0.85)',
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 14,
   },
   inlineChipText: {
-    color: 'rgba(255,255,255,0.9)',
+    color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   bottomSwipeCue: {
     position: 'absolute',
     left: 18,
     right: 72,
-    bottom: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
   },
   bottomSwipeText: {
-    color: 'rgba(255,255,255,0.72)',
+    color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   rightViralRail: {
     position: 'absolute',
@@ -611,15 +624,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   shortsIconCircle: {
-    backgroundColor: 'rgba(14, 19, 16, 0.48)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(0, 0, 0, 0.44)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(0, 0, 0, 0.88)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   shortsBtnLabel: {
-    color: 'rgba(255,255,255,0.92)',
+    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -641,12 +654,12 @@ const styles = StyleSheet.create({
   },
   percentBadge: {
     marginTop: 2,
-    backgroundColor: 'rgba(0,0,0,0.32)',
+    backgroundColor: 'rgba(0,0,0,0.44)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(0,0,0,0.85)',
   },
   percentBadgeText: {
     color: 'rgba(255,255,255,0.85)',

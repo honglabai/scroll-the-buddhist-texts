@@ -10,11 +10,9 @@ if (!fs.existsSync(distDir) || !fs.existsSync(indexPath)) {
   throw new Error('dist/index.html not found. Run expo export --platform web first.');
 }
 
-// 1. Copy public/ PWA assets to dist/
+// 1. Copy public/ PWA assets (including subdirectories like audio/) to dist/
 if (fs.existsSync(publicDir)) {
-  for (const file of fs.readdirSync(publicDir)) {
-    fs.copyFileSync(path.join(publicDir, file), path.join(distDir, file));
-  }
+  fs.cpSync(publicDir, distDir, { recursive: true, force: true });
 }
 
 // 2. Enhance all exported dist/*.html files for standalone full-screen mobile & desktop PWA launch

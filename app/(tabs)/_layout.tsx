@@ -1,8 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useSegments } from 'expo-router';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { OUTLINED_WHITE_TEXT_STYLE } from '../../src/components/theme';
 import { useApp } from '../../src/features/app/AppProvider';
+
+const ICON_OUTLINE_WEB =
+  Platform.OS === 'web'
+    ? ({
+        filter: 'drop-shadow(0 0 1px #000000) drop-shadow(0 1px 3px rgba(0,0,0,0.9))',
+      } as unknown as Record<string, unknown>)
+    : undefined;
 
 export default function TabLayout() {
   const { palette, strings } = useApp();
@@ -14,19 +22,41 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: palette.coral,
-        tabBarInactiveTintColor: isDark ? '#97A39B' : '#7A766E',
-        tabBarStyle: {
-          backgroundColor: onScrollTab ? '#0F1A15' : isDark ? '#191D1A' : '#FAF8F4',
-          borderTopColor: onScrollTab ? 'rgba(255,255,255,0.08)' : isDark ? '#272D29' : '#EAE4D9',
-          height: 68,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-        },
+        tabBarActiveTintColor: onScrollTab ? '#FFFFFF' : palette.coral,
+        tabBarInactiveTintColor: onScrollTab ? '#FFFFFF' : isDark ? '#97A39B' : '#7A766E',
+        tabBarStyle: onScrollTab
+          ? {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'transparent',
+              borderTopWidth: 0,
+              elevation: 0,
+              shadowOpacity: 0,
+              height: 68,
+              paddingBottom: 8,
+              paddingTop: 6,
+            }
+          : {
+              backgroundColor: isDark ? '#191D1A' : '#FAF8F4',
+              borderTopColor: isDark ? '#272D29' : '#EAE4D9',
+              height: 68,
+              paddingBottom: 8,
+              paddingTop: 6,
+            },
+        tabBarLabelStyle: onScrollTab
+          ? [
+              {
+                fontSize: 11,
+                fontWeight: '700',
+              },
+              OUTLINED_WHITE_TEXT_STYLE,
+            ]
+          : {
+              fontSize: 11,
+              fontWeight: '700',
+            },
       }}
     >
       <Tabs.Screen
@@ -35,11 +65,13 @@ export default function TabLayout() {
           title: strings.tabs.today,
           tabBarAccessibilityLabel: strings.tabs.today,
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'heart' : 'heart-outline'}
-              size={size}
-              color={typeof color === 'string' ? color : palette.coral}
-            />
+            <View style={onScrollTab ? (ICON_OUTLINE_WEB as never) : undefined}>
+              <Ionicons
+                name={focused ? 'heart' : 'heart-outline'}
+                size={size}
+                color={onScrollTab ? '#FFFFFF' : typeof color === 'string' ? color : palette.coral}
+              />
+            </View>
           ),
         }}
       />
@@ -49,11 +81,13 @@ export default function TabLayout() {
           title: strings.tabs.plans,
           tabBarAccessibilityLabel: strings.tabs.plans,
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'book' : 'book-outline'}
-              size={size}
-              color={typeof color === 'string' ? color : palette.coral}
-            />
+            <View style={onScrollTab ? (ICON_OUTLINE_WEB as never) : undefined}>
+              <Ionicons
+                name={focused ? 'book' : 'book-outline'}
+                size={size}
+                color={onScrollTab ? '#FFFFFF' : typeof color === 'string' ? color : palette.coral}
+              />
+            </View>
           ),
         }}
       />
@@ -86,11 +120,13 @@ export default function TabLayout() {
           title: strings.tabs.library,
           tabBarAccessibilityLabel: strings.tabs.library,
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'library' : 'library-outline'}
-              size={size}
-              color={typeof color === 'string' ? color : palette.coral}
-            />
+            <View style={onScrollTab ? (ICON_OUTLINE_WEB as never) : undefined}>
+              <Ionicons
+                name={focused ? 'library' : 'library-outline'}
+                size={size}
+                color={onScrollTab ? '#FFFFFF' : typeof color === 'string' ? color : palette.coral}
+              />
+            </View>
           ),
         }}
       />
