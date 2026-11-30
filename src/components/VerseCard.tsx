@@ -55,7 +55,7 @@ interface VerseCardProps {
   onOpenStudy: () => void;
   onOpenNote: () => void;
   onOpenViralCard: () => void;
-  onToggleTts: () => void;
+  onToggleTts: (spokenText: string) => void;
 }
 
 export function VerseCard({
@@ -322,7 +322,7 @@ export function VerseCard({
           iconColor={isTtsActive ? '#FF7566' : '#FFFFFF'}
           dimmed={!ttsAllowed}
           compact={isCompact}
-          onPress={onToggleTts}
+          onPress={() => onToggleTts(primaryQuoteText)}
           accessibilityLabel={isTtsActive ? strings.card.ttsStop : strings.card.ttsPlay}
         />
 

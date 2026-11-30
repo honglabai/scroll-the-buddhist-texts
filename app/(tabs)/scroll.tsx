@@ -408,8 +408,8 @@ export default function ScrollReaderScreen() {
                 onOpenStudy={() => setStudyItem(item)}
                 onOpenNote={() => setNoteItem(item)}
                 onOpenViralCard={() => setViralItem(item)}
-                onToggleTts={async () => {
-                  const errMsg = await toggleTts(item);
+                onToggleTts={async (spokenText) => {
+                  const errMsg = await toggleTts(item, spokenText);
                   if (errMsg) setNoticeBanner(errMsg);
                 }}
               />

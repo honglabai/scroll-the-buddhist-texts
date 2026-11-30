@@ -112,7 +112,7 @@ interface AppContextValue {
   completePlanDay: (planId: string, dayNumber: number, segmentIds: string[]) => Promise<void>;
   togglePlanReminder: (planId: string, enabled: boolean, hour: number, minute: number) => Promise<string | undefined>;
 
-  toggleTts: (item: FeedItem) => Promise<string | undefined>;
+  toggleTts: (item: FeedItem, spokenText?: string) => Promise<string | undefined>;
   stopTts: () => Promise<void>;
 
   updateFontScale: (level: FontScaleLevel) => Promise<void>;
@@ -753,7 +753,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleTts = useCallback(
-    async (item: FeedItem) => {
+    async (item: FeedItem, spokenText?: string) => {
       if (ttsActiveSegmentId === item.segment.id) {
         await stopSpeaking();
         setTtsActiveSegmentId(null);
@@ -762,12 +762,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!item.segmentText) {
         return strings.card.missingEditionText;
       }
+      const displayQuote = (spokenText ?? item.segmentText.paraphrase ?? item.segmentText.text).trim();
+      const usePreGeneratedAudio =
+        !spokenText || spokenText.trim() === (item.segmentText.paraphrase ?? '').trim();
       const res = await speakSegment({
-        text: item.segmentText.text,
+        segmentId: item.segment.id,
+        text: displayQuote,
         lang: item.edition.lang,
         appLanguage,
         rate: settings.ttsRate,
         voiceId: settings.ttsVoiceId,
+        preferStudioAudio: usePreGeneratedAudio,
         rights: item.rights,
         onDone: () => setTtsActiveSegmentId(null),
         onStopped: () => setTtsActiveSegmentId(null),
