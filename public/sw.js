@@ -1,5 +1,11 @@
-const CACHE_NAME = 'dharma-scroll-shell-v4';
-const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+const CACHE_NAME = 'dharma-scroll-shell-v5';
+const SHELL_URLS = [
+  '/',
+  '/manifest.webmanifest',
+  '/icon-192.png?v=5',
+  '/icon-512.png?v=5',
+  '/apple-touch-icon.png?v=5',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

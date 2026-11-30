@@ -46,7 +46,7 @@ const pwaHeadTags = `
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#F5F2EB" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5" />
     ${pwaStyleAndSw}
 `;
 
