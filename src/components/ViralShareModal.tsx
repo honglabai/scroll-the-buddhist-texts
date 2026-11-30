@@ -18,12 +18,18 @@ import { useApp, type FeedItem } from '../features/app/AppProvider';
 import {
   getLocalizedEditionLabel,
   getLocalizedSourceRef,
+  getLocalizedTopicLabel,
   getLocalizedTranslator,
   getLocalizedWorkTitle,
 } from '../i18n/strings';
 import { buildSharePayload } from '../services/shareService';
 import { resolveSegmentCardTheme } from './pageArtworks';
-import { KEEP_ALL_TEXT_PROPS, KEEP_ALL_TEXT_STYLE, MIN_TOUCH_SIZE } from './theme';
+import {
+  KEEP_ALL_TEXT_PROPS,
+  KEEP_ALL_TEXT_STYLE,
+  MIN_TOUCH_SIZE,
+  OUTLINED_WHITE_TEXT_STYLE,
+} from './theme';
 
 type CardStylePreset = 'scenic' | 'hanji' | 'ink' | 'forest';
 
@@ -108,22 +114,48 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-async function downloadQuoteCardPngWeb(params: {
+function drawOutlinedCenteredText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  fillColor: string,
+  outlineWidth: number
+) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.92)';
+  ctx.lineWidth = outlineWidth;
+  ctx.strokeText(text, x, y);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = fillColor;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+async function renderQuoteCardPngWeb(params: {
   preset: CardStylePreset;
   artSource?: ImageSourcePropType;
+  topicLabel: string;
   brandHeading: string;
   workTitle: string;
   sourceRef: string;
   bodyText: string;
   attribution: string;
-}) {
-  if (typeof document === 'undefined') return;
+}): Promise<{ blob: Blob; dataUrl: string; fileName: string } | null> {
+  if (typeof document === 'undefined') return null;
   const style = CARD_PRESETS[params.preset];
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.height = 1920;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   ctx.fillStyle = style.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -136,43 +168,88 @@ async function downloadQuoteCardPngWeb(params: {
       const dw = loaded.width * scale;
       const dh = loaded.height * scale;
       ctx.drawImage(loaded, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
-      const scrim = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      scrim.addColorStop(0, 'rgba(16, 18, 15, 0.42)');
-      scrim.addColorStop(0.45, 'rgba(16, 18, 15, 0.56)');
-      scrim.addColorStop(1, 'rgba(16, 18, 15, 0.84)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+    const scrim = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    scrim.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+    scrim.addColorStop(0.32, 'rgba(0, 0, 0, 0.20)');
+    scrim.addColorStop(0.66, 'rgba(0, 0, 0, 0.46)');
+    scrim.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const fontSize =
+      params.bodyText.length <= 42
+        ? 70
+        : params.bodyText.length <= 95
+          ? 58
+          : params.bodyText.length <= 150
+            ? 46
+            : 38;
+    const lineHeight = Math.round(fontSize * 1.44);
+    ctx.font = `700 ${fontSize}px "Noto Sans KR", system-ui, sans-serif`;
+    const lines = wrapLines(ctx, params.bodyText, canvas.width - 176).slice(0, 11);
+
+    const topicGap = 54;
+    const sourceGap = 58;
+    const blockHeight = lines.length * lineHeight;
+    const centerY = canvas.height * 0.5;
+    const firstLineY = centerY - blockHeight / 2 + lineHeight / 2;
+
+    ctx.font = '700 36px "Noto Sans KR", system-ui, sans-serif';
+    drawOutlinedCenteredText(
+      ctx,
+      params.topicLabel,
+      canvas.width / 2,
+      firstLineY - lineHeight / 2 - topicGap,
+      '#FFFFFF',
+      7
+    );
+
+    ctx.font = `700 ${fontSize}px "Noto Sans KR", system-ui, sans-serif`;
+    lines.forEach((line, idx) => {
+      drawOutlinedCenteredText(ctx, line, canvas.width / 2, firstLineY + idx * lineHeight, '#FFFFFF', 10);
+    });
+
+    ctx.font = '600 36px "Noto Sans KR", system-ui, sans-serif';
+    drawOutlinedCenteredText(
+      ctx,
+      params.sourceRef,
+      canvas.width / 2,
+      firstLineY + (lines.length - 1) * lineHeight + lineHeight / 2 + sourceGap,
+      '#F7F4EC',
+      7
+    );
+  } else {
+    ctx.strokeStyle = style.accent;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(56, 56, canvas.width - 112, canvas.height - 112);
+
+    ctx.fillStyle = style.accent;
+    ctx.font = '600 34px sans-serif';
+    ctx.fillText(params.brandHeading, 110, 165);
+
+    ctx.fillStyle = style.sub;
+    ctx.font = '600 32px sans-serif';
+    ctx.fillText(`${params.workTitle} · ${params.sourceRef}`, 110, 235);
+
+    ctx.fillStyle = style.text;
+    ctx.font = '600 50px sans-serif';
+    const lines = wrapLines(ctx, params.bodyText, canvas.width - 220).slice(0, 14);
+    const startY = Math.max(420, 900 - lines.length * 40);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, 110, startY + idx * 80);
+    });
+
+    ctx.fillStyle = style.sub;
+    ctx.font = '400 28px sans-serif';
+    ctx.fillText(params.attribution, 110, canvas.height - 140);
   }
 
-  ctx.strokeStyle = style.accent;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(56, 56, canvas.width - 112, canvas.height - 112);
-
-  ctx.fillStyle = style.accent;
-  ctx.font = '600 32px sans-serif';
-  ctx.fillText(params.brandHeading, 110, 145);
-
-  ctx.fillStyle = style.sub;
-  ctx.font = '600 30px sans-serif';
-  ctx.fillText(`${params.workTitle} · ${params.sourceRef}`, 110, 210);
-
-  ctx.fillStyle = style.text;
-  ctx.font = '500 46px sans-serif';
-  const lines = wrapLines(ctx, params.bodyText, canvas.width - 220);
-  const startY = Math.max(360, 620 - lines.length * 36);
-  lines.slice(0, 12).forEach((line, idx) => {
-    ctx.fillText(line, 110, startY + idx * 74);
-  });
-
-  ctx.fillStyle = style.sub;
-  ctx.font = '400 26px sans-serif';
-  ctx.fillText(params.attribution, 110, canvas.height - 125);
-
-  const link = document.createElement('a');
-  link.download = `dharma-scroll-${params.sourceRef.replace(/\s+/g, '-')}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  const fileName = `dharma-scroll-${params.sourceRef.replace(/\s+/g, '-')}.png`;
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return null;
+  return { blob, dataUrl, fileName };
 }
 
 export function ViralShareModal({
@@ -213,7 +290,27 @@ export function ViralShareModal({
   const cardBody = allowText ? rawBody : strings.viralModal.restrictedBody;
   const attribution = `${edLabel} · ${translator}`;
   const brandHeading = appLanguage === 'en' ? 'Dharma Scroll' : '마음스크롤 · Dharma Scroll';
+  const topicLabel = getLocalizedTopicLabel(item.segment.topics[0] ?? '수행', appLanguage);
   const workArtSource = resolveSegmentCardTheme(item.segment, item.work.id).image;
+
+  const triggerWebDownload = (dataUrl: string, fileName: string) => {
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = dataUrl;
+    link.click();
+  };
+
+  const renderWebCard = () =>
+    renderQuoteCardPngWeb({
+      preset,
+      artSource: workArtSource,
+      topicLabel,
+      brandHeading,
+      workTitle,
+      sourceRef,
+      bodyText: cardBody,
+      attribution,
+    });
 
   const handleCopy = async () => {
     const textToCopy = shareInfo?.message ?? `${workTitle} · ${sourceRef}`;
@@ -226,19 +323,30 @@ export function ViralShareModal({
   };
 
   const handleNativeOrWebShare = async () => {
-    const message = shareInfo?.message ?? `${workTitle} · ${sourceRef}`;
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: `${workTitle} · ${sourceRef}`,
-          text: message,
-          url: typeof window !== 'undefined' ? window.location.href : undefined,
-        });
+    if (Platform.OS === 'web') {
+      const rendered = await renderWebCard();
+      if (rendered && typeof navigator !== 'undefined') {
+        const file = new File([rendered.blob], rendered.fileName, { type: 'image/png' });
+        const nav = navigator as Navigator & {
+          canShare?: (data: ShareData) => boolean;
+        };
+        if (nav.share && nav.canShare?.({ files: [file] })) {
+          try {
+            await nav.share({
+              files: [file],
+              title: `${workTitle} · ${sourceRef}`,
+            });
+            return;
+          } catch {
+            // User cancelled or file-share aborted; fall through to download
+          }
+        }
+        triggerWebDownload(rendered.dataUrl, rendered.fileName);
+        setFeedback(strings.viralModal.savedImageMsg);
         return;
-      } catch {
-        // User cancelled or unsupported; fallback below
       }
     }
+    const message = shareInfo?.message ?? `${workTitle} · ${sourceRef}`;
     await Share.share({
       title: shareInfo?.title ?? workTitle,
       message,
@@ -247,16 +355,11 @@ export function ViralShareModal({
 
   const handleSaveCardImage = async () => {
     if (Platform.OS === 'web') {
-      await downloadQuoteCardPngWeb({
-        preset,
-        artSource: workArtSource,
-        brandHeading,
-        workTitle,
-        sourceRef,
-        bodyText: cardBody,
-        attribution,
-      });
-      setFeedback(strings.viralModal.savedImageMsg);
+      const rendered = await renderWebCard();
+      if (rendered) {
+        triggerWebDownload(rendered.dataUrl, rendered.fileName);
+        setFeedback(strings.viralModal.savedImageMsg);
+      }
       return;
     }
     await handleNativeOrWebShare();
@@ -313,24 +416,37 @@ export function ViralShareModal({
             {preset === 'scenic' ? (
               <ImageBackground
                 source={workArtSource}
-                style={[styles.previewCard, styles.scenicPreviewCard, { borderColor: cardTheme.accent }]}
+                style={[styles.previewCard, styles.scenicPreviewCard]}
                 imageStyle={{ borderRadius: 16 }}
                 resizeMode="cover"
               >
-                <View style={styles.scenicPreviewScrim} />
-                <View style={styles.cardTop}>
-                  <Ionicons name="flower-outline" size={18} color={cardTheme.accent} />
-                  <Text style={{ color: cardTheme.accent, fontWeight: '700', fontSize: 12 }}>
-                    {brandHeading}
+                <View
+                  style={[
+                    styles.scenicPreviewScrim,
+                    Platform.OS === 'web'
+                      ? ({
+                          backgroundImage:
+                            'linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.20) 32%, rgba(0,0,0,0.46) 66%, rgba(0,0,0,0.72) 100%)',
+                          backgroundColor: 'transparent',
+                        } as unknown as Record<string, unknown>)
+                      : undefined,
+                  ]}
+                />
+                <View style={styles.scenicPreviewContent}>
+                  <Text style={[styles.scenicTopic, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
+                    {topicLabel}
+                  </Text>
+                  <Text
+                    {...KEEP_ALL_TEXT_PROPS}
+                    style={[styles.scenicBody, KEEP_ALL_TEXT_STYLE, OUTLINED_WHITE_TEXT_STYLE]}
+                    numberOfLines={8}
+                  >
+                    {cardBody}
+                  </Text>
+                  <Text style={[styles.scenicSource, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={2}>
+                    {sourceRef}
                   </Text>
                 </View>
-                <Text style={{ color: cardTheme.sub, fontSize: 12, fontWeight: '600' }}>
-                  {workTitle} · {sourceRef}
-                </Text>
-                <Text {...KEEP_ALL_TEXT_PROPS} style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
-                  {cardBody}
-                </Text>
-                <Text style={{ color: cardTheme.sub, fontSize: 11 }}>{attribution}</Text>
               </ImageBackground>
             ) : (
               <View
@@ -448,6 +564,35 @@ const styles = StyleSheet.create({
   },
   scenicPreviewCard: {
     overflow: 'hidden',
+    borderWidth: 0,
+    minHeight: 280,
+    justifyContent: 'center',
+  },
+  scenicPreviewContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 18,
+  },
+  scenicTopic: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  scenicBody: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    lineHeight: 29,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  scenicSource: {
+    color: '#F7F4EC',
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   scenicPreviewScrim: {
     position: 'absolute',
