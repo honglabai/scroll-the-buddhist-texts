@@ -1,3 +1,4 @@
+import { Platform, type TextProps, type TextStyle } from 'react-native';
 import type { FontScaleLevel } from '../domain/types';
 
 export interface ThemePalette {
@@ -60,6 +61,21 @@ export const FONT_SCALE_MAP: Record<FontScaleLevel, number> = {
 };
 
 export const MIN_TOUCH_SIZE = 48;
+
+export const KEEP_ALL_TEXT_STYLE: TextStyle = Platform.select({
+  web: {
+    wordBreak: 'keep-all',
+    overflowWrap: 'break-word',
+  } as unknown as TextStyle,
+  default: {},
+}) as TextStyle;
+
+export const KEEP_ALL_TEXT_PROPS: Pick<TextProps, 'lineBreakStrategyIOS' | 'textBreakStrategy'> =
+  Platform.select({
+    ios: { lineBreakStrategyIOS: 'hangul-word' as const },
+    android: { textBreakStrategy: 'balanced' as const },
+    default: {},
+  }) as Pick<TextProps, 'lineBreakStrategyIOS' | 'textBreakStrategy'>;
 
 export function getFontSize(level: FontScaleLevel): number {
   return FONT_SCALE_MAP[level] ?? 24;

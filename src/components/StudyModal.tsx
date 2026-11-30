@@ -27,7 +27,7 @@ import {
   getLocalizedWorkTitle,
 } from '../i18n/strings';
 import { AIStudyService } from '../services/aiStudyService';
-import { MIN_TOUCH_SIZE } from './theme';
+import { KEEP_ALL_TEXT_STYLE, MIN_TOUCH_SIZE } from './theme';
 
 type StudyTab = 'easy' | 'context' | 'terms' | 'related' | 'practice' | 'ai';
 
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   quoteLabel: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
-  quoteText: { fontSize: 16, lineHeight: 24, fontWeight: '500' },
+  quoteText: { ...KEEP_ALL_TEXT_STYLE, fontSize: 16, lineHeight: 24, fontWeight: '500' },
   tabBar: { maxHeight: 52 },
   tabBarContent: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
   tabChip: {
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   blockTitle: { fontSize: 15, fontWeight: '700' },
-  blockBody: { fontSize: 15, lineHeight: 23 },
+  blockBody: { ...KEEP_ALL_TEXT_STYLE, fontSize: 15, lineHeight: 23 },
   uncertainty: { fontSize: 12, lineHeight: 18 },
   sourceLabel: { fontSize: 12 },
   linkBadge: { fontSize: 12, fontWeight: '700' },

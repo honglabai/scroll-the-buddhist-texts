@@ -21,7 +21,13 @@ import {
   getStrings,
 } from '../i18n/strings';
 import { resolveSegmentCardTheme } from './pageArtworks';
-import { getFontSize, MIN_TOUCH_SIZE, type ThemePalette } from './theme';
+import {
+  getFontSize,
+  KEEP_ALL_TEXT_PROPS,
+  KEEP_ALL_TEXT_STYLE,
+  MIN_TOUCH_SIZE,
+  type ThemePalette,
+} from './theme';
 
 interface VerseCardProps {
   item: FeedItem;
@@ -178,10 +184,12 @@ export function VerseCard({
               style={styles.quotePressable}
             >
               <Text
+                {...KEEP_ALL_TEXT_PROPS}
                 numberOfLines={showFullTranslation ? (isCompact ? 8 : 9) : isCompact ? 5 : 6}
                 ellipsizeMode="tail"
                 style={[
                   styles.quoteBody,
+                  KEEP_ALL_TEXT_STYLE,
                   {
                     fontSize: displayFontSize,
                     lineHeight: displayLineHeight,
@@ -194,7 +202,11 @@ export function VerseCard({
             </Pressable>
 
             {/* Source Reference & Page Attribution */}
-            <Text style={[styles.sourceCitation, { color: cardTheme.subText }]} numberOfLines={2}>
+            <Text
+              {...KEEP_ALL_TEXT_PROPS}
+              style={[styles.sourceCitation, KEEP_ALL_TEXT_STYLE, { color: cardTheme.subText }]}
+              numberOfLines={2}
+            >
               {sourceRef}
             </Text>
 
@@ -333,15 +345,23 @@ export function VerseCard({
                 <Text style={{ color: palette.coral, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>
                   {strings.shortCard.draftBadge} · {topicLabel}
                 </Text>
-                <Text style={{ color: palette.textPrimary, fontSize: 18, fontWeight: '700', lineHeight: 27 }}>
+                <Text
+                  {...KEEP_ALL_TEXT_PROPS}
+                  style={[
+                    KEEP_ALL_TEXT_STYLE,
+                    { color: palette.textPrimary, fontSize: 18, fontWeight: '700', lineHeight: 27 },
+                  ]}
+                >
                   {item.segmentText?.paraphrase}
                 </Text>
               </View>
             )}
 
             <Text
+              {...KEEP_ALL_TEXT_PROPS}
               style={[
                 styles.modalVerseText,
+                KEEP_ALL_TEXT_STYLE,
                 {
                   color: palette.textPrimary,
                   fontSize: baseFontSize,

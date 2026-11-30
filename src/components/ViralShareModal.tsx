@@ -23,7 +23,7 @@ import {
 } from '../i18n/strings';
 import { buildSharePayload } from '../services/shareService';
 import { resolveSegmentCardTheme } from './pageArtworks';
-import { MIN_TOUCH_SIZE } from './theme';
+import { KEEP_ALL_TEXT_PROPS, KEEP_ALL_TEXT_STYLE, MIN_TOUCH_SIZE } from './theme';
 
 type CardStylePreset = 'scenic' | 'hanji' | 'ink' | 'forest';
 
@@ -327,7 +327,7 @@ export function ViralShareModal({
                 <Text style={{ color: cardTheme.sub, fontSize: 12, fontWeight: '600' }}>
                   {workTitle} · {sourceRef}
                 </Text>
-                <Text style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
+                <Text {...KEEP_ALL_TEXT_PROPS} style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
                   {cardBody}
                 </Text>
                 <Text style={{ color: cardTheme.sub, fontSize: 11 }}>{attribution}</Text>
@@ -348,7 +348,7 @@ export function ViralShareModal({
                 <Text style={{ color: cardTheme.sub, fontSize: 12, fontWeight: '600' }}>
                   {workTitle} · {sourceRef}
                 </Text>
-                <Text style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
+                <Text {...KEEP_ALL_TEXT_PROPS} style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
                   {cardBody}
                 </Text>
                 <Text style={{ color: cardTheme.sub, fontSize: 11 }}>{attribution}</Text>
@@ -458,7 +458,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(16, 18, 15, 0.58)',
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  previewBody: { fontSize: 19, lineHeight: 29, fontWeight: '600', marginVertical: 6 },
+  previewBody: {
+    ...KEEP_ALL_TEXT_STYLE,
+    fontSize: 19,
+    lineHeight: 29,
+    fontWeight: '600',
+    marginVertical: 6,
+  },
   btnGrid: { gap: 10, marginTop: 4, paddingBottom: 12 },
   primaryBtn: {
     minHeight: MIN_TOUCH_SIZE,
