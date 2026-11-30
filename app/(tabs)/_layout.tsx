@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs, useSegments } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { OUTLINED_WHITE_TEXT_STYLE } from '../../src/components/theme';
@@ -13,7 +13,16 @@ const ICON_OUTLINE_WEB =
     : undefined;
 
 export default function TabLayout() {
-  const { palette, strings } = useApp();
+  const {
+    palette,
+    strings,
+    settings,
+    autoScrollRunning,
+    startAutoScroll,
+    stopAutoScroll,
+    setAutoScrollSetupOpen,
+  } = useApp();
+  const router = useRouter();
   const segments = useSegments();
   const onScrollTab = segments[segments.length - 1] === 'scroll';
   const isDark = palette.mode === 'dark' || onScrollTab;
@@ -87,6 +96,50 @@ export default function TabLayout() {
                 size={size}
                 color={onScrollTab ? '#FFFFFF' : typeof color === 'string' ? color : palette.coral}
               />
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="autoscroll"
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            if (autoScrollRunning) {
+              stopAutoScroll();
+              return;
+            }
+            if (!settings.autoScroll?.configured) {
+              setAutoScrollSetupOpen(true);
+            } else {
+              startAutoScroll();
+            }
+            router.push('/(tabs)/scroll');
+          },
+        }}
+        options={{
+          title: autoScrollRunning ? strings.autoScroll.tabActiveLabel : strings.autoScroll.tabLabel,
+          tabBarAccessibilityLabel: autoScrollRunning
+            ? strings.autoScroll.tabActiveLabel
+            : strings.autoScroll.tabLabel,
+          tabBarIcon: () => (
+            <View
+              style={[
+                styles.scrollCircle,
+                {
+                  backgroundColor: autoScrollRunning
+                    ? palette.coral
+                    : onScrollTab
+                      ? 'rgba(20, 22, 20, 0.72)'
+                      : isDark
+                        ? '#3A3E3B'
+                        : '#5D5A54',
+                  borderWidth: onScrollTab ? 1.5 : 0,
+                  borderColor: autoScrollRunning ? '#98E8B9' : 'rgba(255,255,255,0.6)',
+                },
+              ]}
+            >
+              <Ionicons name={autoScrollRunning ? 'pause' : 'play'} size={16} color="#FFFFFF" />
             </View>
           ),
         }}

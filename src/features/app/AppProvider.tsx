@@ -10,6 +10,7 @@ import type {
   AppLanguage,
   AppSettings,
   ArtworkPresetId,
+  AutoScrollConfig,
   Bookmark,
   Edition,
   FontScaleLevel,
@@ -115,6 +116,13 @@ interface AppContextValue {
   toggleTts: (item: FeedItem, spokenText?: string) => Promise<string | undefined>;
   stopTts: () => Promise<void>;
 
+  autoScrollRunning: boolean;
+  autoScrollSetupOpen: boolean;
+  setAutoScrollSetupOpen: (open: boolean) => void;
+  startAutoScroll: () => void;
+  stopAutoScroll: () => void;
+  updateAutoScrollConfig: (patch: Partial<AutoScrollConfig>) => Promise<void>;
+
   updateFontScale: (level: FontScaleLevel) => Promise<void>;
   updateFontStyle: (style: 'sans' | 'serif') => Promise<void>;
   updateLineHeight: (multiplier: number) => Promise<void>;
@@ -159,6 +167,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [rightsEntries, setRightsEntries] = useState<RightsManifestEntry[]>([]);
   const [readEventsCount, setReadEventsCount] = useState(0);
   const [ttsActiveSegmentId, setTtsActiveSegmentId] = useState<string | null>(null);
+  const [autoScrollRunning, setAutoScrollRunning] = useState(false);
+  const [autoScrollSetupOpen, setAutoScrollSetupOpen] = useState(false);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [isStandalonePwa, setIsStandalonePwa] = useState(false);
 
@@ -855,6 +865,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [settings]
   );
 
+  const updateAutoScrollConfig = useCallback(
+    async (patch: Partial<AutoScrollConfig>) => {
+      const base: AutoScrollConfig = settings.autoScroll ?? {
+        configured: false,
+        readAloud: true,
+        postTtsDelaySec: 3,
+        noTtsDelaySec: 8,
+        bgmEnabled: true,
+        durationMinutes: 15,
+        loopAtEnd: true,
+      };
+      const next: AppSettings = {
+        ...settings,
+        autoScroll: {
+          ...base,
+          ...patch,
+        },
+      };
+      setSettings(next);
+      await repoRef.current.saveSettings(next);
+    },
+    [settings]
+  );
+
+  const startAutoScroll = useCallback(() => {
+    setAutoScrollRunning(true);
+  }, []);
+
+  const stopAutoScroll = useCallback(() => {
+    setAutoScrollRunning(false);
+    void stopSpeaking();
+    setTtsActiveSegmentId(null);
+  }, []);
+
   const updatePageArtwork = useCallback(
     async (pageKey: PageArtworkKey, presetId: ArtworkPresetId) => {
       const next: AppSettings = {
@@ -1013,6 +1057,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     togglePlanReminder,
     toggleTts,
     stopTts,
+    autoScrollRunning,
+    autoScrollSetupOpen,
+    setAutoScrollSetupOpen,
+    startAutoScroll,
+    stopAutoScroll,
+    updateAutoScrollConfig,
     updateFontScale,
     updateFontStyle,
     updateLineHeight,

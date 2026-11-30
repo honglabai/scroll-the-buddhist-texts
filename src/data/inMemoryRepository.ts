@@ -56,6 +56,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   scrollBackdropEnabled: false,
   pageArtworkOverrides: {},
+  autoScroll: {
+    configured: false,
+    readAloud: true,
+    postTtsDelaySec: 3,
+    noTtsDelaySec: 8,
+    bgmEnabled: true,
+    durationMinutes: 15,
+    loopAtEnd: true,
+  },
 };
 
 export class InMemoryRepository implements AppRepository {

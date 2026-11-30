@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AutoScrollSetupModal } from '../../src/components/AutoScrollSetupModal';
 import { NoteModal } from '../../src/components/NoteModal';
 import { StudyModal } from '../../src/components/StudyModal';
 import { VerseCard } from '../../src/components/VerseCard';
@@ -30,6 +31,8 @@ import {
   getLocalizedWorkTitle,
 } from '../../src/i18n/strings';
 import { bgmController } from '../../src/services/bgmService';
+import { speakSegment } from '../../src/services/ttsService';
+import { wakeLockController } from '../../src/services/wakeLockService';
 
 type PickerTab = 'chapter' | 'work' | 'edition' | 'topic';
 
@@ -66,6 +69,11 @@ export default function ScrollReaderScreen() {
     onSegmentFocused,
     toggleBookmark,
     toggleTts,
+    stopTts,
+    autoScrollRunning,
+    autoScrollSetupOpen,
+    setAutoScrollSetupOpen,
+    stopAutoScroll,
     clearTargetSegment,
   } = useApp();
 
@@ -77,11 +85,25 @@ export default function ScrollReaderScreen() {
   const [viralItem, setViralItem] = useState<FeedItem | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => bgmController.isEnabled());
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenFocusedRef = useRef(true);
+
+  const autoCfg = settings.autoScroll ?? {
+    configured: false,
+    readAloud: true,
+    postTtsDelaySec: 3,
+    noTtsDelaySec: 8,
+    bgmEnabled: true,
+    durationMinutes: 15,
+    loopAtEnd: true,
+  };
 
   useEffect(() => bgmController.subscribe(setBgmEnabled), []);
 
   useFocusEffect(
     useCallback(() => {
+      screenFocusedRef.current = true;
       bgmController.setScreenActive(true);
       const onVis = () => {
         if (typeof document !== 'undefined') {
@@ -92,12 +114,20 @@ export default function ScrollReaderScreen() {
         document.addEventListener('visibilitychange', onVis);
       }
       return () => {
+        screenFocusedRef.current = false;
+        if (autoScrollTimerRef.current) {
+          clearTimeout(autoScrollTimerRef.current);
+          autoScrollTimerRef.current = null;
+        }
         if (Platform.OS === 'web' && typeof document !== 'undefined') {
           document.removeEventListener('visibilitychange', onVis);
         }
         bgmController.setScreenActive(false);
+        void wakeLockController.release();
+        stopAutoScroll();
+        void stopTts();
       };
-    }, [])
+    }, [stopAutoScroll, stopTts])
   );
 
   const flatListRef = useRef<FlatList<FeedItem>>(null);
@@ -123,6 +153,128 @@ export default function ScrollReaderScreen() {
     }
     clearTargetSegment();
   }, [targetSegmentId, feedItems, reduceMotionEffective, clearTargetSegment]);
+
+  // Auto-Scroll: Wake Lock and BGM sync
+  useEffect(() => {
+    if (!autoScrollRunning) {
+      if (autoScrollTimerRef.current) {
+        clearTimeout(autoScrollTimerRef.current);
+        autoScrollTimerRef.current = null;
+      }
+      void wakeLockController.release();
+      void stopTts();
+      return;
+    }
+
+    void wakeLockController.acquire();
+    bgmController.setEnabled(Boolean(autoCfg.bgmEnabled));
+  }, [autoScrollRunning, autoCfg.bgmEnabled, stopTts]);
+
+  // Auto-Scroll: Session countdown timer
+  useEffect(() => {
+    if (!autoScrollRunning || autoCfg.durationMinutes <= 0) return;
+    const endAt = Date.now() + autoCfg.durationMinutes * 60 * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setRemainingSec(left);
+      if (left <= 0) {
+        stopAutoScroll();
+        setNoticeBanner(strings.autoScroll.finishedNotice);
+      }
+    };
+    const initTimer = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [autoScrollRunning, autoCfg.durationMinutes, stopAutoScroll, strings.autoScroll.finishedNotice]);
+
+  // Auto-Scroll: Per-card narration + delay + advance loop
+  useEffect(() => {
+    if (autoScrollTimerRef.current) {
+      clearTimeout(autoScrollTimerRef.current);
+      autoScrollTimerRef.current = null;
+    }
+    if (!autoScrollRunning || !screenFocusedRef.current || feedItems.length === 0) {
+      return;
+    }
+    const item = feedItems[currentSegmentIndex];
+    if (!item) return;
+
+    let cancelled = false;
+    const advanceNext = () => {
+      if (cancelled) return;
+      if (currentSegmentIndex < feedItems.length - 1) {
+        flatListRef.current?.scrollToIndex({
+          index: currentSegmentIndex + 1,
+          animated: !reduceMotionEffective,
+        });
+      } else if (autoCfg.loopAtEnd && feedItems.length > 0) {
+        flatListRef.current?.scrollToIndex({
+          index: 0,
+          animated: !reduceMotionEffective,
+        });
+      } else {
+        stopAutoScroll();
+        setNoticeBanner(strings.autoScroll.finishedNotice);
+      }
+    };
+
+    if (autoCfg.readAloud) {
+      const quoteText =
+        appLanguage === 'ko'
+          ? item.segmentText?.paraphrase ?? item.segmentText?.text ?? ''
+          : item.segmentText?.text ?? item.segmentText?.paraphrase ?? '';
+      const lang = item.edition.lang ?? appLanguage;
+      void speakSegment({
+        segmentId: item.segment.id,
+        text: quoteText,
+        lang,
+        appLanguage,
+        rate: settings.ttsRate,
+        voiceId: settings.ttsVoiceId,
+        preferStudioAudio: true,
+        rights: item.rights,
+        onDone: () => {
+          if (cancelled) return;
+          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.postTtsDelaySec * 1000);
+        },
+        onError: () => {
+          if (cancelled) return;
+          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+        },
+      }).then((res) => {
+        if (!res.started && !cancelled) {
+          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+        }
+      });
+    } else {
+      autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+    }
+
+    return () => {
+      cancelled = true;
+      if (autoScrollTimerRef.current) {
+        clearTimeout(autoScrollTimerRef.current);
+        autoScrollTimerRef.current = null;
+      }
+    };
+  }, [
+    autoScrollRunning,
+    currentSegmentIndex,
+    feedItems,
+    autoCfg.readAloud,
+    autoCfg.postTtsDelaySec,
+    autoCfg.noTtsDelaySec,
+    autoCfg.loopAtEnd,
+    appLanguage,
+    settings.ttsRate,
+    settings.ttsVoiceId,
+    reduceMotionEffective,
+    stopAutoScroll,
+    strings.autoScroll.finishedNotice,
+  ]);
 
   const onFeedLayout = (e: { nativeEvent: { layout: { height: number } } }) => {
     const h = Math.round(e.nativeEvent.layout.height);
@@ -305,6 +457,50 @@ export default function ScrollReaderScreen() {
           </View>
         </View>
 
+        {autoScrollRunning && (
+          <View
+            style={[
+              styles.autoScrollPill,
+              styles.softShadow,
+              {
+                top: Math.max(insets.top, 10) + 90,
+                backgroundColor: 'rgba(18, 20, 18, 0.78)',
+                borderColor: 'rgba(152, 232, 185, 0.5)',
+              },
+            ]}
+          >
+            <Ionicons name="play-circle" size={16} color="#98E8B9" />
+            <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
+              {strings.autoScroll.runningBadge}
+              {autoCfg.durationMinutes > 0
+                ? (() => {
+                    const displaySec = remainingSec ?? autoCfg.durationMinutes * 60;
+                    return ` · ${String(Math.floor(displaySec / 60)).padStart(2, '0')}:${String(displaySec % 60).padStart(2, '0')}`;
+                  })()
+                : ' · ∞'}
+            </Text>
+            <Pressable
+              onPress={() => setAutoScrollSetupOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={strings.autoScroll.modalTitle}
+              hitSlop={8}
+            >
+              <Ionicons name="settings-outline" size={16} color="#FFFFFF" />
+            </Pressable>
+            <Pressable
+              onPress={stopAutoScroll}
+              accessibilityRole="button"
+              accessibilityLabel={strings.autoScroll.stopBtn}
+              hitSlop={8}
+              style={styles.autoStopChip}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                {strings.autoScroll.stopBtn}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {noticeBanner && (
           <View
             style={[
@@ -444,6 +640,12 @@ export default function ScrollReaderScreen() {
         visible={Boolean(viralItem)}
         item={viralItem}
         onClose={() => setViralItem(null)}
+      />
+
+      {/* Auto-Scroll First-Time & Quick Setup Modal */}
+      <AutoScrollSetupModal
+        visible={autoScrollSetupOpen}
+        onClose={() => setAutoScrollSetupOpen(false)}
       />
 
       {/* Combined Scripture / Chapter / Edition / Topic Selector Modal */}
@@ -736,6 +938,24 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 14,
     gap: 8,
+  },
+  autoScrollPill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    zIndex: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 8,
+  },
+  autoStopChip: {
+    backgroundColor: 'rgba(224, 92, 74, 0.85)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   endCard: {
     padding: 24,

@@ -287,6 +287,31 @@ export interface AppStrings {
     swipeNextHint: string;
     draftBadge: string;
   };
+  autoScroll: {
+    tabLabel: string;
+    tabActiveLabel: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    sectionTitle: string;
+    readAloudLabel: string;
+    readAloudHint: string;
+    postTtsDelayLabel: string;
+    noTtsDelayLabel: string;
+    bgmLabel: string;
+    bgmHint: string;
+    durationLabel: string;
+    durationUnlimited: string;
+    durationMinutes: (m: number) => string;
+    secondsUnit: (s: number) => string;
+    loopLabel: string;
+    loopHint: string;
+    wakeLockNote: string;
+    startNowBtn: string;
+    saveOnlyBtn: string;
+    stopBtn: string;
+    runningBadge: string;
+    finishedNotice: string;
+  };
   topics: Record<string, string>;
 }
 
@@ -592,6 +617,31 @@ const KO_STRINGS: AppStrings = {
     originalLabel: '1914 원문 보기',
     swipeNextHint: '위로 스와이프 · 다음 말씀',
     draftBadge: '1914 원문 기반 의역',
+  },
+  autoScroll: {
+    tabLabel: '자동 스크롤',
+    tabActiveLabel: '자동 중지',
+    modalTitle: '자동 스크롤 첫 설정',
+    modalSubtitle: '말씀 낭독, 대기 시간, 배경음악, 전체 진행 시간을 정해 보세요.',
+    sectionTitle: '자동 스크롤 · 시간 설정',
+    readAloudLabel: '말씀 낭독 사용',
+    readAloudHint: '켜면 현재 카드 말씀을 읽어 준 뒤 다음 카드로 넘어갑니다.',
+    postTtsDelayLabel: '낭독 종료 후 다음 카드까지 대기',
+    noTtsDelayLabel: '낭독 미사용 시 카드당 대기 시간',
+    bgmLabel: '배경음악 함께 재생',
+    bgmHint: '자동 스크롤 동안 명상 배경음악을 순차 반복합니다.',
+    durationLabel: '전체 반복 시간 설정',
+    durationUnlimited: '무제한 반복',
+    durationMinutes: (m) => `${m}분`,
+    secondsUnit: (s) => `${s}초`,
+    loopLabel: '마지막 카드 이후 처음으로 반복',
+    loopHint: '설정한 전체 시간이 남아 있으면 처음 말씀부터 이어서 재생합니다.',
+    wakeLockNote: '자동 스크롤이 실행되는 동안에는 화면이 꺼지지 않도록 유지합니다.',
+    startNowBtn: '설정 저장 후 자동 스크롤 시작',
+    saveOnlyBtn: '설정만 저장',
+    stopBtn: '자동 스크롤 중지',
+    runningBadge: '자동 스크롤',
+    finishedNotice: '설정한 자동 스크롤 시간이 완료되었습니다.',
   },
   topics: {
     마음: '마음',
@@ -952,6 +1002,31 @@ const EN_STRINGS: AppStrings = {
     originalLabel: '1914 Original Text',
     swipeNextHint: 'Swipe up for next passage',
     draftBadge: '1914 Canon Draft',
+  },
+  autoScroll: {
+    tabLabel: 'Auto',
+    tabActiveLabel: 'Stop Auto',
+    modalTitle: 'Auto-Scroll First Setup',
+    modalSubtitle: 'Choose narration, pause timing, background music, and total duration.',
+    sectionTitle: 'Auto-Scroll & Timer Settings',
+    readAloudLabel: 'Read Teaching Aloud',
+    readAloudHint: 'Reads the displayed quote aloud, then waits before advancing.',
+    postTtsDelayLabel: 'Wait after narration finishes',
+    noTtsDelayLabel: 'Wait per card (without narration)',
+    bgmLabel: 'Play Background Music',
+    bgmHint: 'Loops serene instrumental tracks during auto-scroll.',
+    durationLabel: 'Total Session Duration',
+    durationUnlimited: 'Continuous',
+    durationMinutes: (m) => `${m} min`,
+    secondsUnit: (s) => `${s}s`,
+    loopLabel: 'Loop from start at end of text',
+    loopHint: 'Repeats from the first card while remaining time lasts.',
+    wakeLockNote: 'Keeps your screen awake automatically while auto-scroll is active.',
+    startNowBtn: 'Save & Start Auto-Scroll',
+    saveOnlyBtn: 'Save Settings',
+    stopBtn: 'Stop Auto-Scroll',
+    runningBadge: 'Auto-Scroll',
+    finishedNotice: 'Your auto-scroll session has finished.',
   },
   topics: {
     마음: 'Mind',

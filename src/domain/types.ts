@@ -217,6 +217,16 @@ export type ArtworkPresetId =
   | 'bd-pagoda'
   | 'bd-waterfall';
 
+export interface AutoScrollConfig {
+  configured: boolean;
+  readAloud: boolean;
+  postTtsDelaySec: number;
+  noTtsDelaySec: number;
+  bgmEnabled: boolean;
+  durationMinutes: number; // 0 = continuous loop
+  loopAtEnd: boolean;
+}
+
 export interface AppSettings {
   appLanguage: AppLanguage;
   fontScaleLevel: FontScaleLevel;
@@ -230,6 +240,7 @@ export interface AppSettings {
   activeTopic?: string;
   scrollBackdropEnabled?: boolean;
   pageArtworkOverrides?: Partial<Record<PageArtworkKey, ArtworkPresetId>>;
+  autoScroll?: AutoScrollConfig;
 }
 
 export interface ContentPack {

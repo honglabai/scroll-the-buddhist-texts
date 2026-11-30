@@ -47,6 +47,8 @@ export default function MyScreen() {
     updateReduceMotion,
     updateTtsRate,
     updateScrollBackdrop,
+    updateAutoScrollConfig,
+    startAutoScroll,
     exportBackup,
     importBackup,
     wipeAllPersonalData,
@@ -425,6 +427,158 @@ export default function MyScreen() {
               );
             })}
           </View>
+        </View>
+
+        {/* Auto-Scroll & Timer Settings */}
+        <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+          <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
+            {strings.autoScroll.sectionTitle}
+          </Text>
+
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.autoScroll.readAloudLabel}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.autoScroll.readAloudHint}
+              </Text>
+            </View>
+            <Switch
+              value={settings.autoScroll?.readAloud ?? true}
+              onValueChange={(val) => updateAutoScrollConfig({ readAloud: val, configured: true })}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
+          </View>
+
+          <Text style={{ color: palette.textPrimary, fontWeight: '600', marginTop: 10 }}>
+            {strings.autoScroll.postTtsDelayLabel}
+          </Text>
+          <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+            {[1, 2, 3, 5, 8].map((sec) => {
+              const active = (settings.autoScroll?.postTtsDelaySec ?? 3) === sec;
+              return (
+                <Pressable
+                  key={`post-${sec}`}
+                  onPress={() => updateAutoScrollConfig({ postTtsDelaySec: sec, configured: true })}
+                  style={[
+                    styles.choiceBtn,
+                    {
+                      backgroundColor: active ? palette.coral : palette.surfaceElevated,
+                      borderColor: active ? palette.coral : palette.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '600' }}>
+                    {strings.autoScroll.secondsUnit(sec)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={{ color: palette.textPrimary, fontWeight: '600', marginTop: 10 }}>
+            {strings.autoScroll.noTtsDelayLabel}
+          </Text>
+          <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+            {[5, 8, 10, 15, 20, 30].map((sec) => {
+              const active = (settings.autoScroll?.noTtsDelaySec ?? 8) === sec;
+              return (
+                <Pressable
+                  key={`notts-${sec}`}
+                  onPress={() => updateAutoScrollConfig({ noTtsDelaySec: sec, configured: true })}
+                  style={[
+                    styles.choiceBtn,
+                    {
+                      backgroundColor: active ? palette.coral : palette.surfaceElevated,
+                      borderColor: active ? palette.coral : palette.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '600' }}>
+                    {strings.autoScroll.secondsUnit(sec)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.autoScroll.bgmLabel}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.autoScroll.bgmHint}
+              </Text>
+            </View>
+            <Switch
+              value={settings.autoScroll?.bgmEnabled ?? true}
+              onValueChange={(val) => updateAutoScrollConfig({ bgmEnabled: val, configured: true })}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
+          </View>
+
+          <Text style={{ color: palette.textPrimary, fontWeight: '600', marginTop: 10 }}>
+            {strings.autoScroll.durationLabel}
+          </Text>
+          <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+            {[0, 5, 10, 15, 30, 60].map((mins) => {
+              const active = (settings.autoScroll?.durationMinutes ?? 15) === mins;
+              return (
+                <Pressable
+                  key={`dur-${mins}`}
+                  onPress={() => updateAutoScrollConfig({ durationMinutes: mins, configured: true })}
+                  style={[
+                    styles.choiceBtn,
+                    {
+                      backgroundColor: active ? palette.coral : palette.surfaceElevated,
+                      borderColor: active ? palette.coral : palette.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '600' }}>
+                    {mins === 0
+                      ? strings.autoScroll.durationUnlimited
+                      : strings.autoScroll.durationMinutes(mins)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.autoScroll.loopLabel}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.autoScroll.loopHint}
+              </Text>
+            </View>
+            <Switch
+              value={settings.autoScroll?.loopAtEnd ?? true}
+              onValueChange={(val) => updateAutoScrollConfig({ loopAtEnd: val, configured: true })}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
+          </View>
+
+          <Text style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8 }}>
+            {strings.autoScroll.wakeLockNote}
+          </Text>
+
+          <Pressable
+            onPress={async () => {
+              await updateAutoScrollConfig({ configured: true });
+              startAutoScroll();
+              router.push('/(tabs)/scroll');
+            }}
+            style={[styles.actionBtn, { borderColor: palette.coral, backgroundColor: palette.coral, marginTop: 8 }]}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              {strings.autoScroll.startNowBtn}
+            </Text>
+          </Pressable>
         </View>
 
         {/* Sources & Privacy */}
