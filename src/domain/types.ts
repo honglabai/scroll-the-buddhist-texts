@@ -215,7 +215,27 @@ export type ArtworkPresetId =
   | 'bd-incense'
   | 'bd-bell'
   | 'bd-pagoda'
-  | 'bd-waterfall';
+  | 'bd-waterfall'
+  | 'bd-photo-01'
+  | 'bd-photo-02'
+  | 'bd-photo-03'
+  | 'bd-photo-04'
+  | 'bd-photo-05'
+  | 'bd-photo-06'
+  | 'bd-photo-07'
+  | 'bd-photo-08'
+  | 'bd-photo-09'
+  | 'bd-photo-10'
+  | 'bd-photo-11'
+  | 'bd-photo-12'
+  | 'bd-photo-13'
+  | 'bd-photo-14'
+  | 'bd-photo-15'
+  | 'bd-photo-16'
+  | 'bd-photo-17'
+  | 'bd-photo-18'
+  | 'bd-photo-19'
+  | 'bd-photo-20';
 
 export interface AutoScrollConfig {
   configured: boolean;

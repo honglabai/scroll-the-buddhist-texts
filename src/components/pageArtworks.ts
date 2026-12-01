@@ -95,6 +95,106 @@ export const ARTWORK_PRESETS: Record<ArtworkPresetId, ArtworkPresetEntry> = {
     source: require('../../assets/images/bd-waterfall.jpg') as ImageSourcePropType,
     licenseNote: 'Cheondang Falls, Seoraksan (CC0)',
   },
+  'bd-photo-01': {
+    id: 'bd-photo-01',
+    source: require('../../assets/images/bd-photo-01.jpg') as ImageSourcePropType,
+    licenseNote: 'Morning Pine Forest Path (Photo)',
+  },
+  'bd-photo-02': {
+    id: 'bd-photo-02',
+    source: require('../../assets/images/bd-photo-02.jpg') as ImageSourcePropType,
+    licenseNote: 'Autumn Mountain Valley, Korea (CC BY 3.0)',
+  },
+  'bd-photo-03': {
+    id: 'bd-photo-03',
+    source: require('../../assets/images/bd-photo-03.jpg') as ImageSourcePropType,
+    licenseNote: 'Lotus Blossom in Pond (CC BY 4.0)',
+  },
+  'bd-photo-04': {
+    id: 'bd-photo-04',
+    source: require('../../assets/images/bd-photo-04.jpg') as ImageSourcePropType,
+    licenseNote: 'Sinheungsa Stone Lantern (CC0)',
+  },
+  'bd-photo-05': {
+    id: 'bd-photo-05',
+    source: require('../../assets/images/bd-photo-05.jpg') as ImageSourcePropType,
+    licenseNote: 'Damyang Bamboo Forest (CC BY-SA 4.0)',
+  },
+  'bd-photo-06': {
+    id: 'bd-photo-06',
+    source: require('../../assets/images/bd-photo-06.jpg') as ImageSourcePropType,
+    licenseNote: 'Bulguksa Banya-yeonji Pond (CC BY-SA 4.0)',
+  },
+  'bd-photo-07': {
+    id: 'bd-photo-07',
+    source: require('../../assets/images/bd-photo-07.jpg') as ImageSourcePropType,
+    licenseNote: 'Forest Mountain Stream (Photo)',
+  },
+  'bd-photo-08': {
+    id: 'bd-photo-08',
+    source: require('../../assets/images/bd-photo-08.jpg') as ImageSourcePropType,
+    licenseNote: 'Meditation Singing Bowl (CC BY-SA 4.0)',
+  },
+  'bd-photo-09': {
+    id: 'bd-photo-09',
+    source: require('../../assets/images/bd-photo-09.jpg') as ImageSourcePropType,
+    licenseNote: 'Winter Pine Forest in Snow (CC BY 3.0)',
+  },
+  'bd-photo-10': {
+    id: 'bd-photo-10',
+    source: require('../../assets/images/bd-photo-10.jpg') as ImageSourcePropType,
+    licenseNote: 'Yebin Mountain Dawn Mist (CC BY 3.0)',
+  },
+  'bd-photo-11': {
+    id: 'bd-photo-11',
+    source: require('../../assets/images/bd-photo-11.jpg') as ImageSourcePropType,
+    licenseNote: 'Evening Temple Lotus Lanterns (Photo)',
+  },
+  'bd-photo-12': {
+    id: 'bd-photo-12',
+    source: require('../../assets/images/bd-photo-12.jpg') as ImageSourcePropType,
+    licenseNote: 'Twilight Mountain Lake Reflection (CC BY 4.0)',
+  },
+  'bd-photo-13': {
+    id: 'bd-photo-13',
+    source: require('../../assets/images/bd-photo-13.jpg') as ImageSourcePropType,
+    licenseNote: 'Temple Incense Smoke (CC BY-SA 4.0)',
+  },
+  'bd-photo-14': {
+    id: 'bd-photo-14',
+    source: require('../../assets/images/bd-photo-14.jpg') as ImageSourcePropType,
+    licenseNote: 'Autumn Ginkgo at Temple (CC BY-SA 3.0)',
+  },
+  'bd-photo-15': {
+    id: 'bd-photo-15',
+    source: require('../../assets/images/bd-photo-15.jpg') as ImageSourcePropType,
+    licenseNote: 'Haeinsa Temple Sanctuary (CC0)',
+  },
+  'bd-photo-16': {
+    id: 'bd-photo-16',
+    source: require('../../assets/images/bd-photo-16.jpg') as ImageSourcePropType,
+    licenseNote: 'Gyeongju Spring Cherry Blossoms (CC BY 2.0)',
+  },
+  'bd-photo-17': {
+    id: 'bd-photo-17',
+    source: require('../../assets/images/bd-photo-17.jpg') as ImageSourcePropType,
+    licenseNote: 'Morning Dewdrops on Leaf (CC BY-SA 4.0)',
+  },
+  'bd-photo-18': {
+    id: 'bd-photo-18',
+    source: require('../../assets/images/bd-photo-18.jpg') as ImageSourcePropType,
+    licenseNote: 'Moonlight Through Tall Pines (CC BY 4.0)',
+  },
+  'bd-photo-19': {
+    id: 'bd-photo-19',
+    source: require('../../assets/images/bd-photo-19.jpg') as ImageSourcePropType,
+    licenseNote: 'Tongdosa Five-Story Pagoda (CC0)',
+  },
+  'bd-photo-20': {
+    id: 'bd-photo-20',
+    source: require('../../assets/images/bd-photo-20.jpg') as ImageSourcePropType,
+    licenseNote: 'Jeongdongjin East Sea Dawn (CC BY-SA 3.0)',
+  },
 };
 
 export const ARTWORK_PRESET_IDS: ArtworkPresetId[] = [
@@ -110,6 +210,26 @@ export const ARTWORK_PRESET_IDS: ArtworkPresetId[] = [
   'bd-moon',
   'bd-river',
   'bd-candle',
+  'bd-photo-01',
+  'bd-photo-02',
+  'bd-photo-03',
+  'bd-photo-04',
+  'bd-photo-05',
+  'bd-photo-06',
+  'bd-photo-07',
+  'bd-photo-08',
+  'bd-photo-09',
+  'bd-photo-10',
+  'bd-photo-11',
+  'bd-photo-12',
+  'bd-photo-13',
+  'bd-photo-14',
+  'bd-photo-15',
+  'bd-photo-16',
+  'bd-photo-17',
+  'bd-photo-18',
+  'bd-photo-19',
+  'bd-photo-20',
   'geumgang-peaks',
   'autumn-temple',
   'monk-halo',
@@ -173,7 +293,27 @@ const SHORTS_PALETTES: Record<
   | 'waterfall'
   | 'autumn'
   | 'eveningBell'
-  | 'geumgang',
+  | 'geumgang'
+  | 'photo01'
+  | 'photo02'
+  | 'photo03'
+  | 'photo04'
+  | 'photo05'
+  | 'photo06'
+  | 'photo07'
+  | 'photo08'
+  | 'photo09'
+  | 'photo10'
+  | 'photo11'
+  | 'photo12'
+  | 'photo13'
+  | 'photo14'
+  | 'photo15'
+  | 'photo16'
+  | 'photo17'
+  | 'photo18'
+  | 'photo19'
+  | 'photo20',
   ShortsCardVisualTheme
 > = {
   candle: {
@@ -266,6 +406,126 @@ const SHORTS_PALETTES: Record<
     accentText: '#DBE0D8',
     subText: '#D0D6CE',
   },
+  photo01: {
+    image: ARTWORK_PRESETS['bd-photo-01'].source,
+    panelBg: '#2F3A2F',
+    accentText: '#E2E6D5',
+    subText: '#D6DACB',
+  },
+  photo02: {
+    image: ARTWORK_PRESETS['bd-photo-02'].source,
+    panelBg: '#3E362E',
+    accentText: '#E6DDD0',
+    subText: '#D9CFC2',
+  },
+  photo03: {
+    image: ARTWORK_PRESETS['bd-photo-03'].source,
+    panelBg: '#2F3D37',
+    accentText: '#F0DDE2',
+    subText: '#DFD2D7',
+  },
+  photo04: {
+    image: ARTWORK_PRESETS['bd-photo-04'].source,
+    panelBg: '#3B3935',
+    accentText: '#E4DFD4',
+    subText: '#D7D2C8',
+  },
+  photo05: {
+    image: ARTWORK_PRESETS['bd-photo-05'].source,
+    panelBg: '#2D3C31',
+    accentText: '#DAE6D2',
+    subText: '#CFDAC9',
+  },
+  photo06: {
+    image: ARTWORK_PRESETS['bd-photo-06'].source,
+    panelBg: '#2E3B34',
+    accentText: '#D9E4DB',
+    subText: '#CED9D0',
+  },
+  photo07: {
+    image: ARTWORK_PRESETS['bd-photo-07'].source,
+    panelBg: '#2A3834',
+    accentText: '#D4E2DC',
+    subText: '#C8D6D1',
+  },
+  photo08: {
+    image: ARTWORK_PRESETS['bd-photo-08'].source,
+    panelBg: '#3D3529',
+    accentText: '#EADDC4',
+    subText: '#DDD0B9',
+  },
+  photo09: {
+    image: ARTWORK_PRESETS['bd-photo-09'].source,
+    panelBg: '#343B40',
+    accentText: '#E2E8EE',
+    subText: '#D5DCE3',
+  },
+  photo10: {
+    image: ARTWORK_PRESETS['bd-photo-10'].source,
+    panelBg: '#2D3648',
+    accentText: '#E6D9CE',
+    subText: '#D8CDD0',
+  },
+  photo11: {
+    image: ARTWORK_PRESETS['bd-photo-11'].source,
+    panelBg: '#242B3A',
+    accentText: '#F2D6B3',
+    subText: '#E2CEB9',
+  },
+  photo12: {
+    image: ARTWORK_PRESETS['bd-photo-12'].source,
+    panelBg: '#2E3944',
+    accentText: '#DCE3EC',
+    subText: '#CFD7E2',
+  },
+  photo13: {
+    image: ARTWORK_PRESETS['bd-photo-13'].source,
+    panelBg: '#382E26',
+    accentText: '#E8D8C3',
+    subText: '#DACBB8',
+  },
+  photo14: {
+    image: ARTWORK_PRESETS['bd-photo-14'].source,
+    panelBg: '#3E3728',
+    accentText: '#ECE0BF',
+    subText: '#DFD4B8',
+  },
+  photo15: {
+    image: ARTWORK_PRESETS['bd-photo-15'].source,
+    panelBg: '#343A34',
+    accentText: '#E0E3D7',
+    subText: '#D3D7CB',
+  },
+  photo16: {
+    image: ARTWORK_PRESETS['bd-photo-16'].source,
+    panelBg: '#363B34',
+    accentText: '#EEDEE2',
+    subText: '#DFD3D7',
+  },
+  photo17: {
+    image: ARTWORK_PRESETS['bd-photo-17'].source,
+    panelBg: '#2D3A30',
+    accentText: '#DCE6D8',
+    subText: '#CFD9CC',
+  },
+  photo18: {
+    image: ARTWORK_PRESETS['bd-photo-18'].source,
+    panelBg: '#222A2B',
+    accentText: '#DCE4E2',
+    subText: '#CFD7D6',
+  },
+  photo19: {
+    image: ARTWORK_PRESETS['bd-photo-19'].source,
+    panelBg: '#363834',
+    accentText: '#E4DFD4',
+    subText: '#D7D2C8',
+  },
+  photo20: {
+    image: ARTWORK_PRESETS['bd-photo-20'].source,
+    panelBg: '#2F3844',
+    accentText: '#E5DFDC',
+    subText: '#D7D2D1',
+  },
 };
 
 type PaletteKey = keyof typeof SHORTS_PALETTES;
@@ -280,22 +540,62 @@ export function resolveSegmentCardTheme(segment: Segment, workId?: string): Shor
   const has = (...keys: string[]) => keys.some((k) => topics.includes(k));
 
   if (has('평온', '청정', '공', '해탈', '진여', '내려놓음', '현재', '마음의 평온')) {
-    return pickFromPool(['moon', 'waterfall', 'eveningBell', 'bamboo'], segment, workId);
+    return pickFromPool(
+      ['photo12', 'photo20', 'photo07', 'photo17', 'photo05', 'moon', 'waterfall', 'eveningBell', 'bamboo'],
+      segment,
+      workId
+    );
   }
   if (has('배움', '실천', '가르침', '믿음', '신앙', '발심', '성장')) {
-    return pickFromPool(['lantern', 'candle', 'incense', 'bell'], segment, workId);
+    return pickFromPool(
+      ['photo11', 'photo13', 'photo04', 'photo19', 'photo08', 'lantern', 'candle', 'incense', 'bell'],
+      segment,
+      workId
+    );
   }
   if (has('마음공부', '선행', '불성', '수행', '정진', '참회', '계정혜', '마음')) {
-    return pickFromPool(['buddha', 'incense', 'pagoda', 'dawn'], segment, workId);
+    return pickFromPool(
+      ['photo01', 'photo08', 'photo15', 'photo18', 'photo09', 'buddha', 'incense', 'pagoda', 'dawn'],
+      segment,
+      workId
+    );
   }
   if (has('지혜', '생사', '삶과죽음', '삶과 죽음', '무상', '번뇌', '진리', '평등', '집착', '갈등', '고통', '용서', '인과', '분별', '성찰')) {
-    return pickFromPool(['river', 'waterfall', 'pagoda', 'geumgang'], segment, workId);
+    return pickFromPool(
+      ['photo02', 'photo10', 'photo06', 'photo14', 'photo07', 'river', 'waterfall', 'pagoda', 'geumgang'],
+      segment,
+      workId
+    );
   }
   if (has('자비', '행복', '평화', '공존', '포용', '행복과 감사', '인간관계')) {
-    return pickFromPool(['lotus', 'lantern', 'bell', 'autumn'], segment, workId);
+    return pickFromPool(
+      ['photo03', 'photo16', 'photo11', 'photo14', 'photo20', 'lotus', 'lantern', 'bell', 'autumn'],
+      segment,
+      workId
+    );
   }
 
   const allCycle: PaletteKey[] = [
+    'photo01',
+    'photo02',
+    'photo03',
+    'photo04',
+    'photo05',
+    'photo06',
+    'photo07',
+    'photo08',
+    'photo09',
+    'photo10',
+    'photo11',
+    'photo12',
+    'photo13',
+    'photo14',
+    'photo15',
+    'photo16',
+    'photo17',
+    'photo18',
+    'photo19',
+    'photo20',
     'buddha',
     'lantern',
     'waterfall',
