@@ -1,6 +1,13 @@
 import type { Voice } from 'expo-speech';
 import { bgmController } from '../src/services/bgmService';
 import {
+  buildFfmpegMasteringFilters,
+  buildGcpTtsRequestBody,
+  GCP_TTS_DEFAULT_VOICE,
+  GCP_TTS_NEURAL2_VOICE,
+  isChirp3HdVoice,
+} from '../src/services/gcpTtsConfig';
+import {
   __resetTtsManifestForTest,
   getToneProfile,
   pickCalmMaleVoice,
@@ -56,5 +63,44 @@ describe('TTS Deep Baritone Voice Engine & BGM Ducking', () => {
     expect(bgmController.isDucked()).toBe(true);
     bgmController.setDucked(false);
     expect(bgmController.isDucked()).toBe(false);
+  });
+
+  test('Google Cloud TTS payload omits unsupported pitch for Chirp3-HD and includes native pitch for Neural2-C', () => {
+    expect(isChirp3HdVoice(GCP_TTS_DEFAULT_VOICE)).toBe(true);
+    expect(isChirp3HdVoice(GCP_TTS_NEURAL2_VOICE)).toBe(false);
+
+    const chirpPayload = buildGcpTtsRequestBody({
+      text: '  깨끗한 마음은 물에 비친 달과 같다.  ',
+      voiceName: GCP_TTS_DEFAULT_VOICE,
+      speakingRate: 0.86,
+      pitch: -4.5,
+    });
+    expect(chirpPayload.input.text).toBe('깨끗한 마음은 물에 비친 달과 같다.');
+    expect(chirpPayload.voice.languageCode).toBe('ko-KR');
+    expect(chirpPayload.audioConfig.pitch).toBeUndefined();
+    expect(chirpPayload.audioConfig.effectsProfileId).toBeUndefined();
+    expect(chirpPayload.audioConfig.speakingRate).toBe(0.86);
+
+    const neural2Payload = buildGcpTtsRequestBody({
+      text: '깨끗한 마음은 물에 비친 달과 같다.',
+      voiceName: GCP_TTS_NEURAL2_VOICE,
+      speakingRate: 0.85,
+      pitch: -4.5,
+    });
+    expect(neural2Payload.audioConfig.pitch).toBe(-4.5);
+    expect(neural2Payload.audioConfig.speakingRate).toBe(0.85);
+    expect(neural2Payload.audioConfig.effectsProfileId).toEqual(['headphone-class-device']);
+  });
+
+  test('ffmpeg mastering filter chain adds pitch-shift for Chirp3-HD and keeps warm EQ + loudnorm', () => {
+    const shifted = buildFfmpegMasteringFilters({ pitchSemitones: -1.6 });
+    expect(shifted.some((f) => f.startsWith('asetrate='))).toBe(true);
+    expect(shifted.some((f) => f.startsWith('atempo='))).toBe(true);
+    expect(shifted).toContain('equalizer=f=130:t=q:w=1.0:g=3.5');
+    expect(shifted).toContain('loudnorm=I=-16:TP=-1.5:LRA=11');
+
+    const eqOnly = buildFfmpegMasteringFilters({ pitchSemitones: 0 });
+    expect(eqOnly.some((f) => f.startsWith('asetrate='))).toBe(false);
+    expect(eqOnly).toContain('equalizer=f=130:t=q:w=1.0:g=3.5');
   });
 });

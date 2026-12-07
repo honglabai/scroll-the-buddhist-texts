@@ -45,6 +45,8 @@
     "validate:content": "tsx scripts/validate-content.ts",
     "import:bulgyodaejeon": "tsx scripts/import-bulgyodaejeon.ts",
     "bulgyodaejeon:candidates": "tsx scripts/export-bd-candidates.ts",
+    "tts:generate:gcp": "tsx scripts/generate-gcp-tts.ts",
+    "tts:generate:gemini": "tsx scripts/generate-gemini-tts.ts",
     "test": "jest"
   },
   "private": true
