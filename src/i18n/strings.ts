@@ -7,6 +7,7 @@ import type {
   ReadingPlan,
   RelatedLink,
   Segment,
+  TtsTonePreset,
   Work,
 } from '../domain/types';
 
@@ -161,6 +162,12 @@ export interface AppStrings {
     themeDark: string;
     reduceMotion: string;
     ttsSpeed: (rate: number) => string;
+    ttsToneTitle: string;
+    ttsTonePresets: Record<TtsTonePreset, string>;
+    ttsPreviewBtn: string;
+    ttsPreviewSample: string;
+    ttsBgmDucking: string;
+    ttsBgmDuckingHint: string;
     sourcesTitle: string;
     sourcesBtn: (n: number) => string;
     privacyBtn: string;
@@ -467,6 +474,16 @@ const KO_STRINGS: AppStrings = {
     themeDark: '다크(수묵)',
     reduceMotion: '모션 감소 (애니메이션 최소화)',
     ttsSpeed: (r) => `음성 낭독 속도: ${r.toFixed(2)}x`,
+    ttsToneTitle: '낭독 보이스 음색 (중저음 남성 톤)',
+    ttsTonePresets: {
+      'deep-monk': '깊은 중저음',
+      'warm-baritone': '따뜻한 저음',
+      'calm-natural': '차분한 기본',
+    },
+    ttsPreviewBtn: '선택 음색 미리듣기',
+    ttsPreviewSample: '자신 안에 있는 귀한 보물을 알지 못하면 밖에서만 찾게 된다.',
+    ttsBgmDucking: '낭독 중 배경음악 자동 줄임',
+    ttsBgmDuckingHint: '말씀 낭독이 나오는 동안 배경음악 볼륨을 부드럽게 낮춥니다.',
     sourcesTitle: '출처 · 권리 · 개인정보',
     sourcesBtn: (n) => `수록 판본 출처 및 권리 안내 (${n}건)`,
     privacyBtn: '개인정보 처리방침 및 오픈소스 고지',
@@ -872,6 +889,16 @@ const EN_STRINGS: AppStrings = {
     themeDark: 'Dark (Ink)',
     reduceMotion: 'Reduce Motion',
     ttsSpeed: (r) => `Speech Rate: ${r.toFixed(2)}x`,
+    ttsToneTitle: 'Narration Voice Tone (Deep Male)',
+    ttsTonePresets: {
+      'deep-monk': 'Deep Bass',
+      'warm-baritone': 'Warm Low',
+      'calm-natural': 'Calm Base',
+    },
+    ttsPreviewBtn: 'Preview Selected Voice',
+    ttsPreviewSample: 'If you do not recognize the treasure within yourself, you will keep searching outside.',
+    ttsBgmDucking: 'Lower BGM While Reading',
+    ttsBgmDuckingHint: 'Gently lowers background music volume during spoken narration.',
     sourcesTitle: 'Sources · Rights · Privacy',
     sourcesBtn: (n) => `Scripture Sources & Licenses (${n})`,
     privacyBtn: 'Privacy Policy & Open Source Notices',

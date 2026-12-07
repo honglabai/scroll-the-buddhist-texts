@@ -31,7 +31,7 @@ import {
   getLocalizedWorkTitle,
 } from '../../src/i18n/strings';
 import { bgmController } from '../../src/services/bgmService';
-import { speakSegment } from '../../src/services/ttsService';
+import { preloadStudioAudio, speakSegment } from '../../src/services/ttsService';
 import { wakeLockController } from '../../src/services/wakeLockService';
 
 type PickerTab = 'chapter' | 'work' | 'edition' | 'topic';
@@ -222,6 +222,16 @@ export default function ScrollReaderScreen() {
     };
 
     if (autoCfg.readAloud) {
+      const nextIdx =
+        currentSegmentIndex < feedItems.length - 1
+          ? currentSegmentIndex + 1
+          : autoCfg.loopAtEnd
+            ? 0
+            : -1;
+      if (nextIdx >= 0 && feedItems[nextIdx]) {
+        void preloadStudioAudio(feedItems[nextIdx].segment.id);
+      }
+
       const quoteText =
         appLanguage === 'ko'
           ? item.segmentText?.paraphrase ?? item.segmentText?.text ?? ''
@@ -233,6 +243,8 @@ export default function ScrollReaderScreen() {
         lang,
         appLanguage,
         rate: settings.ttsRate,
+        tone: settings.ttsTone,
+        bgmDucking: settings.ttsBgmDucking,
         voiceId: settings.ttsVoiceId,
         preferStudioAudio: true,
         rights: item.rights,
@@ -270,6 +282,8 @@ export default function ScrollReaderScreen() {
     autoCfg.loopAtEnd,
     appLanguage,
     settings.ttsRate,
+    settings.ttsTone,
+    settings.ttsBgmDucking,
     settings.ttsVoiceId,
     reduceMotionEffective,
     stopAutoScroll,

@@ -21,7 +21,13 @@ import { ScenicHeroCard } from '../src/components/ScenicHeroCard';
 import { resolvePageArtwork } from '../src/components/pageArtworks';
 import { FONT_SCALE_MAP, MIN_TOUCH_SIZE } from '../src/components/theme';
 import { getFeatureFlags } from '../src/domain/featureFlags';
-import type { AppLanguage, FontScaleLevel, PageArtworkKey, ThemeMode } from '../src/domain/types';
+import type {
+  AppLanguage,
+  FontScaleLevel,
+  PageArtworkKey,
+  ThemeMode,
+  TtsTonePreset,
+} from '../src/domain/types';
 import { useApp } from '../src/features/app/AppProvider';
 import { SUBSCRIPTION_PLANS_HYPOTHESIS } from '../src/features/extensions/extensionServices';
 
@@ -46,6 +52,9 @@ export default function MyScreen() {
     updateThemeMode,
     updateReduceMotion,
     updateTtsRate,
+    updateTtsTone,
+    updateTtsBgmDucking,
+    previewTtsVoice,
     updateScrollBackdrop,
     updateAutoScrollConfig,
     startAutoScroll,
@@ -444,6 +453,69 @@ export default function MyScreen() {
                 </Pressable>
               );
             })}
+          </View>
+
+          <Text style={[styles.cardTitle, { color: palette.textPrimary, marginTop: 12 }]}>
+            {strings.my.ttsToneTitle}
+          </Text>
+          <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+            {(['deep-monk', 'warm-baritone', 'calm-natural'] as TtsTonePreset[]).map((toneKey) => {
+              const active = (settings.ttsTone ?? 'deep-monk') === toneKey;
+              return (
+                <Pressable
+                  key={toneKey}
+                  onPress={() => updateTtsTone(toneKey)}
+                  style={[
+                    styles.choiceBtn,
+                    {
+                      flex: 0,
+                      minWidth: 92,
+                      paddingHorizontal: 12,
+                      backgroundColor: active ? palette.coral : palette.surfaceElevated,
+                      borderColor: active ? palette.coral : palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : palette.textPrimary,
+                      fontWeight: '600',
+                      fontSize: 13,
+                    }}
+                  >
+                    {strings.my.ttsTonePresets[toneKey]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Pressable
+            onPress={async () => {
+              const reason = await previewTtsVoice(settings.ttsTone ?? 'deep-monk');
+              if (reason) setStatusMessage(reason);
+            }}
+            style={[styles.actionBtn, { borderColor: palette.coral, marginTop: 8 }]}
+          >
+            <Text style={{ color: palette.coral, fontWeight: '700' }}>
+              {strings.my.ttsPreviewBtn}
+            </Text>
+          </Pressable>
+
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.my.ttsBgmDucking}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.my.ttsBgmDuckingHint}
+              </Text>
+            </View>
+            <Switch
+              value={settings.ttsBgmDucking ?? true}
+              onValueChange={updateTtsBgmDucking}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
           </View>
         </View>
 

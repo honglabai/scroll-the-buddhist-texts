@@ -42,6 +42,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lineHeightMultiplier: 1.55,
   reduceMotion: false,
   ttsRate: 0.95,
+  ttsTone: 'deep-monk',
+  ttsBgmDucking: true,
   selectedEditionByWork: {
     'work-bulgyodaejeon': 'ed-bulgyodaejeon-ko',
     'work-diamond': 'ed-diamond-ko-ws',

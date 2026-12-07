@@ -25,6 +25,7 @@ import type {
   Segment,
   SegmentText,
   ThemeMode,
+  TtsTonePreset,
   Work,
 } from '../../domain/types';
 import {
@@ -115,6 +116,7 @@ interface AppContextValue {
 
   toggleTts: (item: FeedItem, spokenText?: string) => Promise<string | undefined>;
   stopTts: () => Promise<void>;
+  previewTtsVoice: (toneOverride?: TtsTonePreset) => Promise<string | undefined>;
 
   autoScrollRunning: boolean;
   autoScrollSetupOpen: boolean;
@@ -129,6 +131,8 @@ interface AppContextValue {
   updateThemeMode: (mode: ThemeMode) => Promise<void>;
   updateReduceMotion: (value: boolean) => Promise<void>;
   updateTtsRate: (rate: number) => Promise<void>;
+  updateTtsTone: (tone: TtsTonePreset) => Promise<void>;
+  updateTtsBgmDucking: (enabled: boolean) => Promise<void>;
   updateScrollBackdrop: (enabled: boolean) => Promise<void>;
   updatePageArtwork: (pageKey: PageArtworkKey, presetId: ArtworkPresetId) => Promise<void>;
   setAppLanguage: (lang: AppLanguage) => Promise<void>;
@@ -781,6 +785,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lang: item.edition.lang,
         appLanguage,
         rate: settings.ttsRate,
+        tone: settings.ttsTone,
+        bgmDucking: settings.ttsBgmDucking,
         voiceId: settings.ttsVoiceId,
         preferStudioAudio: usePreGeneratedAudio,
         rights: item.rights,
@@ -794,13 +800,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return res.reason;
     },
-    [appLanguage, settings.ttsRate, settings.ttsVoiceId, strings.card.missingEditionText, ttsActiveSegmentId]
+    [
+      appLanguage,
+      settings.ttsBgmDucking,
+      settings.ttsRate,
+      settings.ttsTone,
+      settings.ttsVoiceId,
+      strings.card.missingEditionText,
+      ttsActiveSegmentId,
+    ]
   );
 
   const stopTts = useCallback(async () => {
     await stopSpeaking();
     setTtsActiveSegmentId(null);
   }, []);
+
+  const previewTtsVoice = useCallback(
+    async (toneOverride?: TtsTonePreset) => {
+      const sampleLang = appLanguage === 'en' ? 'en' : 'ko';
+      const sampleRight = rightsEntries.find((r) => r.allowTTS);
+      if (!sampleRight) return undefined;
+      const res = await speakSegment({
+        segmentId: sampleLang === 'ko' ? 'bd-01' : undefined,
+        text: strings.my.ttsPreviewSample,
+        lang: sampleLang,
+        appLanguage,
+        rate: settings.ttsRate,
+        tone: toneOverride ?? settings.ttsTone,
+        bgmDucking: settings.ttsBgmDucking,
+        voiceId: settings.ttsVoiceId,
+        preferStudioAudio: sampleLang === 'ko',
+        rights: sampleRight,
+      });
+      return res.started ? undefined : res.reason;
+    },
+    [
+      appLanguage,
+      rightsEntries,
+      settings.ttsBgmDucking,
+      settings.ttsRate,
+      settings.ttsTone,
+      settings.ttsVoiceId,
+      strings.my.ttsPreviewSample,
+    ]
+  );
 
   const updateFontScale = useCallback(
     async (level: FontScaleLevel) => {
@@ -850,6 +894,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateTtsRate = useCallback(
     async (rate: number) => {
       const next = { ...settings, ttsRate: rate };
+      setSettings(next);
+      await repoRef.current.saveSettings(next);
+    },
+    [settings]
+  );
+
+  const updateTtsTone = useCallback(
+    async (ttsTone: TtsTonePreset) => {
+      const next = { ...settings, ttsTone };
+      setSettings(next);
+      await repoRef.current.saveSettings(next);
+    },
+    [settings]
+  );
+
+  const updateTtsBgmDucking = useCallback(
+    async (ttsBgmDucking: boolean) => {
+      const next = { ...settings, ttsBgmDucking };
       setSettings(next);
       await repoRef.current.saveSettings(next);
     },
@@ -1057,6 +1119,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     togglePlanReminder,
     toggleTts,
     stopTts,
+    previewTtsVoice,
     autoScrollRunning,
     autoScrollSetupOpen,
     setAutoScrollSetupOpen,
@@ -1069,6 +1132,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateThemeMode,
     updateReduceMotion,
     updateTtsRate,
+    updateTtsTone,
+    updateTtsBgmDucking,
     updateScrollBackdrop,
     updatePageArtwork,
     setAppLanguage,

@@ -247,6 +247,8 @@ export interface AutoScrollConfig {
   loopAtEnd: boolean;
 }
 
+export type TtsTonePreset = 'deep-monk' | 'warm-baritone' | 'calm-natural';
+
 export interface AppSettings {
   appLanguage: AppLanguage;
   fontScaleLevel: FontScaleLevel;
@@ -255,6 +257,8 @@ export interface AppSettings {
   lineHeightMultiplier: number;
   reduceMotion: boolean;
   ttsRate: number;
+  ttsTone?: TtsTonePreset;
+  ttsBgmDucking?: boolean;
   ttsVoiceId?: string;
   selectedEditionByWork: Record<string, string>;
   activeTopic?: string;
