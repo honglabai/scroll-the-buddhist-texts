@@ -52,6 +52,7 @@ export default function ScrollReaderScreen() {
     currentMode,
     activeTopic,
     editionsForCurrentWork,
+    sectionsForCurrentWork,
     currentEdition,
     feedItems,
     currentSegmentIndex,
@@ -751,7 +752,9 @@ export default function ScrollReaderScreen() {
               {(
                 [
                   { id: 'chapter', label: strings.scrollUi.pickerChapterTab },
-                  { id: 'work', label: strings.scrollUi.pickerWorkTab },
+                  ...(works.length > 1
+                    ? [{ id: 'work' as PickerTab, label: strings.scrollUi.pickerWorkTab }]
+                    : []),
                   { id: 'edition', label: strings.scrollUi.pickerEditionTab },
                   { id: 'topic', label: strings.home.topic },
                 ] as { id: PickerTab; label: string }[]
@@ -782,6 +785,48 @@ export default function ScrollReaderScreen() {
                 );
               })}
             </View>
+
+            {pickerTab === 'chapter' && sectionsForCurrentWork.length > 1 && currentMode === 'sequential' && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
+                style={{ flexGrow: 0, marginBottom: 4 }}
+              >
+                {sectionsForCurrentWork.map((sec) => {
+                  const firstIdx = feedItems.findIndex((fi) => fi.segment.sectionId === sec.id);
+                  if (firstIdx < 0) return null;
+                  const activeSec = feedItems[currentSegmentIndex]?.segment.sectionId === sec.id;
+                  const label = appLanguage === 'en' && sec.titleEn ? sec.titleEn : sec.title;
+                  return (
+                    <Pressable
+                      key={sec.id}
+                      onPress={() => {
+                        setPickerOpen(false);
+                        scrollToIndex(firstIdx);
+                      }}
+                      style={[
+                        styles.pickerTabChip,
+                        {
+                          backgroundColor: activeSec ? palette.coral : palette.background,
+                          borderColor: activeSec ? palette.coral : palette.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: activeSec ? '#FFFFFF' : palette.textPrimary,
+                          fontSize: 11,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
               {pickerTab === 'chapter' &&

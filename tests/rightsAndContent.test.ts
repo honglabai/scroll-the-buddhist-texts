@@ -4,20 +4,16 @@ import { SYNTHETIC_SEED_PACK } from '../src/data/seedContent';
 import { canProcessWithAI, canReadWithTTS, canShareSegmentText } from '../src/domain/readingRules';
 
 describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
-  it('validates the open production scripture pack in production mode', () => {
+  it('validates the Bulgyodaejeon-only open production scripture pack in production mode', () => {
     const res = validateContentPack(OPEN_CONTENT_PACK, { productionMode: true });
     expect(res.valid).toBe(true);
     expect(res.errors).toEqual([]);
     expect(res.blockedEditionIds).toEqual([]);
-    expect(OPEN_CONTENT_PACK.works.length).toBe(10);
-    expect(OPEN_CONTENT_PACK.segments.length).toBeGreaterThanOrEqual(895);
+    expect(OPEN_CONTENT_PACK.works).toHaveLength(1);
+    expect(OPEN_CONTENT_PACK.segments).toHaveLength(960);
 
     const bdWork = OPEN_CONTENT_PACK.works.find((w) => w.id === 'work-bulgyodaejeon');
-    const diamondWork = OPEN_CONTENT_PACK.works.find((w) => w.id === 'work-diamond');
-    const dhpWork = OPEN_CONTENT_PACK.works.find((w) => w.id === 'work-dhp');
-    expect(bdWork?.totalSegments).toBe(480);
-    expect(diamondWork?.totalSegments).toBe(32);
-    expect(dhpWork?.totalSegments).toBe(423);
+    expect(bdWork?.totalSegments).toBe(960);
 
     const bdSections = OPEN_CONTENT_PACK.sections.filter((s) => s.workId === 'work-bulgyodaejeon');
     expect(bdSections).toHaveLength(9);
@@ -36,14 +32,16 @@ describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
     const bdEnTexts = OPEN_CONTENT_PACK.segmentTexts.filter(
       (t) => t.editionId === 'ed-bulgyodaejeon-en',
     );
-    expect(bdKoTexts).toHaveLength(480);
-    expect(bdEnTexts).toHaveLength(480);
+    expect(bdKoTexts).toHaveLength(960);
+    expect(bdEnTexts).toHaveLength(960);
     for (const item of bdKoTexts) {
       expect(item.text.trim().length).toBeGreaterThan(0);
       expect(item.paraphrase?.trim().length).toBeGreaterThan(0);
+      expect(item.text).not.toMatch(/\.\.\.|…/);
+      expect(item.paraphrase ?? '').not.toMatch(/\.\.\.|…/);
     }
     const bdSegments = OPEN_CONTENT_PACK.segments.filter((s) => s.workId === 'work-bulgyodaejeon');
-    expect(bdSegments).toHaveLength(480);
+    expect(bdSegments).toHaveLength(960);
     for (const seg of bdSegments) {
       expect((seg.sourceRefEn ?? '').length).toBeGreaterThan(0);
       expect(seg.sourceRefEn ?? '').not.toMatch(/[\uAC00-\uD7A3]/);
@@ -54,14 +52,9 @@ describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
       expect(item.paraphrase?.trim().length).toBeGreaterThan(0);
       expect(item.text).not.toMatch(/[\uAC00-\uD7A3]/);
       expect(item.paraphrase ?? '').not.toMatch(/[\uAC00-\uD7A3]/);
+      expect(item.text).not.toMatch(/\.\.\.|…/);
+      expect(item.paraphrase ?? '').not.toMatch(/\.\.\.|…/);
     }
-
-    const sujatoDhp = OPEN_CONTENT_PACK.manifest.entries.find(
-      (e) => e.editionId === 'ed-dhp-en-sujato'
-    );
-    expect(sujatoDhp?.license).toBe('CC0-1.0');
-    expect(canProcessWithAI(sujatoDhp)).toBe(false);
-    expect(canShareSegmentText(sujatoDhp)).toBe(true);
   });
   it('validates synthetic seed pack in dev mode and excludes unapproved editions', () => {
     const res = validateContentPack(SYNTHETIC_SEED_PACK, { productionMode: false });

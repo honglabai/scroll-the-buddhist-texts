@@ -204,37 +204,44 @@ export function VerseCard({
             {topicLabel}
           </Text>
 
-          {/* Centered Hero Scripture Passage / Teaching */}
-          <Pressable
-            onPress={() => setLongReadOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`${topicLabel}. ${primaryQuoteText}`}
-            style={styles.quotePressable}
+          {/* Centered Hero Scripture Passage / Teaching — Full text without '...' truncation */}
+          <ScrollView
+            style={{
+              maxHeight: Math.max(200, cardHeight - topHeaderClearance - bottomInset - 190),
+              width: '100%',
+            }}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
           >
-            <Text
-              {...KEEP_ALL_TEXT_PROPS}
-              numberOfLines={showFullTranslation ? (isCompact ? 8 : 9) : isCompact ? 5 : 6}
-              ellipsizeMode="tail"
-              style={[
-                styles.quoteBody,
-                KEEP_ALL_TEXT_STYLE,
-                OUTLINED_WHITE_TEXT_STYLE,
-                {
-                  fontSize: displayFontSize,
-                  lineHeight: displayLineHeight,
-                  fontFamily,
-                },
-              ]}
+            <Pressable
+              onPress={() => setLongReadOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`${topicLabel}. ${primaryQuoteText}`}
+              style={styles.quotePressable}
             >
-              {primaryQuoteText}
-            </Text>
-          </Pressable>
+              <Text
+                {...KEEP_ALL_TEXT_PROPS}
+                style={[
+                  styles.quoteBody,
+                  KEEP_ALL_TEXT_STYLE,
+                  OUTLINED_WHITE_TEXT_STYLE,
+                  {
+                    fontSize: displayFontSize,
+                    lineHeight: displayLineHeight,
+                    fontFamily,
+                  },
+                ]}
+              >
+                {primaryQuoteText}
+              </Text>
+            </Pressable>
+          </ScrollView>
 
           {/* Source Reference & Page Attribution */}
           <Text
             {...KEEP_ALL_TEXT_PROPS}
             style={[styles.sourceCitation, KEEP_ALL_TEXT_STYLE, OUTLINED_WHITE_TEXT_STYLE]}
-            numberOfLines={2}
           >
             {sourceRef}
           </Text>

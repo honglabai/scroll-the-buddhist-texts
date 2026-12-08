@@ -16,7 +16,6 @@ import { ScenicHeroCard } from '../../src/components/ScenicHeroCard';
 import { resolvePageArtwork, resolveWorkArtwork } from '../../src/components/pageArtworks';
 import { MIN_TOUCH_SIZE } from '../../src/components/theme';
 import type { SearchResultItem } from '../../src/data/repository';
-import type { Tradition } from '../../src/domain/types';
 import { useApp } from '../../src/features/app/AppProvider';
 import {
   getLocalizedEditionLabel,
@@ -28,13 +27,37 @@ import {
 
 export default function LibraryScreen() {
   const router = useRouter();
-  const { palette, appLanguage, strings, settings, works, search, selectWorkAndSegment } = useApp();
+  const {
+    palette,
+    appLanguage,
+    strings,
+    settings,
+    works,
+    currentWork,
+    sectionsForCurrentWork,
+    feedItems,
+    search,
+    selectWorkAndSegment,
+  } = useApp();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[] | null>(null);
-  const [traditionFilter, setTraditionFilter] = useState<'all' | Tradition>('all');
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
 
   const libraryHeroSource = resolvePageArtwork('library', settings).source;
+  const primaryWork = currentWork ?? works[0] ?? null;
+
+  const sectionStats = React.useMemo(() => {
+    const countMap = new Map<string, number>();
+    const firstSegMap = new Map<string, string>();
+    for (const fi of feedItems) {
+      const sid = fi.segment.sectionId;
+      countMap.set(sid, (countMap.get(sid) ?? 0) + 1);
+      if (!firstSegMap.has(sid)) {
+        firstSegMap.set(sid, fi.segment.id);
+      }
+    }
+    return { countMap, firstSegMap };
+  }, [feedItems]);
 
   useEffect(() => {
     if (!query.trim()) return;
@@ -56,16 +79,6 @@ export default function LibraryScreen() {
     const found = await search(text);
     setResults(found);
   };
-
-  const filteredWorks =
-    traditionFilter === 'all' ? works : works.filter((w) => w.tradition === traditionFilter);
-
-  const traditionEntries: ['all' | Tradition, string][] = [
-    ['all', strings.library.traditions.all],
-    ['early_buddhism', strings.library.traditions.early_buddhism],
-    ['mahayana', strings.library.traditions.mahayana],
-    ['korean_treatise', strings.library.traditions.korean_treatise],
-  ];
 
   const renderHighlighted = (text: string, q: string) => {
     const trimmed = q.trim();
@@ -161,8 +174,10 @@ export default function LibraryScreen() {
           <ScenicHeroCard
             source={libraryHeroSource}
             badgeText={strings.artwork.libraryBannerBadge}
-            title={strings.artwork.libraryBannerTitle}
-            subtitle={strings.artwork.libraryBannerSub(works.length)}
+            title={
+              primaryWork ? getLocalizedWorkTitle(primaryWork, appLanguage) : strings.artwork.libraryBannerTitle
+            }
+            subtitle={strings.artwork.libraryBannerSub(sectionsForCurrentWork.length || 9)}
             changeArtLabel={strings.artwork.changeBg}
             onPressChangeArt={() => setBgPickerOpen(true)}
             height={186}
@@ -170,74 +185,80 @@ export default function LibraryScreen() {
             cardBorder={palette.border}
           />
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {traditionEntries.map(([key, label]) => {
-              const active = traditionFilter === key;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => setTraditionFilter(key)}
-                  style={[
-                    styles.filterChip,
-                    {
-                      backgroundColor: active ? palette.coral : palette.card,
-                      borderColor: active ? palette.coral : palette.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
-                    {label}
+          {primaryWork && (
+            <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+              <View style={styles.workRow}>
+                <Image
+                  source={resolveWorkArtwork(primaryWork.id).source}
+                  style={styles.workThumb}
+                  resizeMode="cover"
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: palette.textPrimary, fontSize: 17, fontWeight: '700' }}>
+                    {getLocalizedWorkTitle(primaryWork, appLanguage)}
                   </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                  {getLocalizedWorkSubtitle(primaryWork, appLanguage) && (
+                    <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                      {getLocalizedWorkSubtitle(primaryWork, appLanguage)}
+                    </Text>
+                  )}
+                </View>
+                <View style={[styles.countBadge, { borderColor: palette.border, backgroundColor: palette.background }]}>
+                  <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
+                    {strings.library.unitLabel(primaryWork.totalSegments)}
+                  </Text>
+                </View>
+              </View>
+              {getLocalizedWorkDescription(primaryWork, appLanguage) && (
+                <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 20, marginTop: 8 }}>
+                  {getLocalizedWorkDescription(primaryWork, appLanguage)}
+                </Text>
+              )}
+            </View>
+          )}
 
-          {filteredWorks.map((work) => {
-            const title = getLocalizedWorkTitle(work, appLanguage);
-            const subtitle = getLocalizedWorkSubtitle(work, appLanguage);
-            const desc = getLocalizedWorkDescription(work, appLanguage);
+          {sectionsForCurrentWork.map((sec) => {
+            const count = sectionStats.countMap.get(sec.id) ?? 0;
+            const firstSegId = sectionStats.firstSegMap.get(sec.id);
+            const secTitle = appLanguage === 'en' && sec.titleEn ? sec.titleEn : sec.title;
             return (
               <Pressable
-                key={work.id}
+                key={sec.id}
                 onPress={async () => {
-                  await selectWorkAndSegment(work.id, undefined, 'sequential');
-                  router.push('/(tabs)/scroll');
+                  if (primaryWork) {
+                    await selectWorkAndSegment(primaryWork.id, firstSegId, 'sequential');
+                    router.push('/(tabs)/scroll');
+                  }
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={title}
+                accessibilityLabel={secTitle}
                 style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}
               >
                 <View style={styles.workRow}>
-                  <Image
-                    source={resolveWorkArtwork(work.id).source}
-                    style={styles.workThumb}
-                    resizeMode="cover"
-                  />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.textPrimary, fontSize: 17, fontWeight: '700' }}>
-                      {title}
+                    <Text style={{ color: palette.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                      {secTitle}
                     </Text>
-                    {subtitle && (
-                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                        {subtitle}
+                    {sec.sourceRef && (
+                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
+                        {sec.sourceRef}
                       </Text>
                     )}
                   </View>
                   <View style={styles.countBadgeRow}>
-                    <View style={[styles.countBadge, { borderColor: palette.border, backgroundColor: palette.background }]}>
+                    <View
+                      style={[
+                        styles.countBadge,
+                        { borderColor: palette.border, backgroundColor: palette.background },
+                      ]}
+                    >
                       <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
-                        {strings.library.unitLabel(work.totalSegments)}
+                        {strings.library.unitLabel(count)}
                       </Text>
                     </View>
                     <Ionicons name="chevron-forward" size={20} color={palette.textSecondary} />
                   </View>
                 </View>
-                {desc && (
-                  <Text style={{ color: palette.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 8 }}>
-                    {desc}
-                  </Text>
-                )}
               </Pressable>
             );
           })}

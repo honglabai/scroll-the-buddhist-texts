@@ -29,8 +29,8 @@ function parseCliArgs(argv: string[]): CliOptions {
   let voice = GCP_TTS_DEFAULT_VOICE;
   let sample: number | null = null;
   let compare = false;
-  let rate = 0.86;
-  let pitch = -4.5;
+  let rate = 0.78;
+  let pitch = -5.5;
   let pitchSemitones: number | null = null;
   let force = false;
 

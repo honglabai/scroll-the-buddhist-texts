@@ -16,34 +16,73 @@ export interface TtsToneProfile {
   fallbackPitch: number;
   bassGainDb: number;
   trebleGainDb: number;
+  commaPauseMs: number;
+  sentencePauseMs: number;
 }
 
 export const TTS_TONE_PROFILES: Record<TtsTonePreset, TtsToneProfile> = {
   'deep-monk': {
     preset: 'deep-monk',
-    studioRateMultiplier: 0.92,
-    fallbackRateMultiplier: 0.82,
-    fallbackPitch: 0.62,
-    bassGainDb: 3.5,
-    trebleGainDb: -2.5,
+    studioRateMultiplier: 0.85,
+    fallbackRateMultiplier: 0.72,
+    fallbackPitch: 0.52,
+    bassGainDb: 5.0,
+    trebleGainDb: -3.5,
+    commaPauseMs: 380,
+    sentencePauseMs: 680,
   },
   'warm-baritone': {
     preset: 'warm-baritone',
-    studioRateMultiplier: 0.97,
-    fallbackRateMultiplier: 0.88,
-    fallbackPitch: 0.72,
-    bassGainDb: 2.0,
-    trebleGainDb: -1.5,
+    studioRateMultiplier: 0.91,
+    fallbackRateMultiplier: 0.8,
+    fallbackPitch: 0.64,
+    bassGainDb: 3.0,
+    trebleGainDb: -2.0,
+    commaPauseMs: 280,
+    sentencePauseMs: 520,
   },
   'calm-natural': {
     preset: 'calm-natural',
-    studioRateMultiplier: 1.0,
-    fallbackRateMultiplier: 0.94,
-    fallbackPitch: 0.84,
-    bassGainDb: 0.5,
-    trebleGainDb: 0,
+    studioRateMultiplier: 0.96,
+    fallbackRateMultiplier: 0.88,
+    fallbackPitch: 0.76,
+    bassGainDb: 1.0,
+    trebleGainDb: -0.5,
+    commaPauseMs: 200,
+    sentencePauseMs: 380,
   },
 };
+
+export interface DharmaClause {
+  text: string;
+  pauseAfterMs: number;
+}
+
+/**
+ * Splits a passage into natural meditative breathing clauses so TTS reads slowly
+ * and meaningfully like a solemn Dharma talk rather than a flat rushed stream.
+ */
+export function splitDharmaClauses(rawText: string, profile: TtsToneProfile): DharmaClause[] {
+  const cleaned = rawText.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+
+  const parts = cleaned
+    .split(/(?<=[.?!。？！,，;；:—])\s+|\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length === 0) return [{ text: cleaned, pauseAfterMs: 0 }];
+
+  return parts.map((part, idx) => {
+    const isLast = idx === parts.length - 1;
+    if (isLast) return { text: part, pauseAfterMs: 0 };
+    const isSentenceEnd = /[.?!。？！]$/.test(part);
+    return {
+      text: part,
+      pauseAfterMs: isSentenceEnd ? profile.sentencePauseMs : profile.commaPauseMs,
+    };
+  });
+}
 
 export function getToneProfile(tone?: TtsTonePreset): TtsToneProfile {
   return TTS_TONE_PROFILES[tone ?? 'deep-monk'] ?? TTS_TONE_PROFILES['deep-monk'];
@@ -104,6 +143,15 @@ let activeAudioEl: HTMLAudioElement | null = null;
 let preloadedAudioEl: HTMLAudioElement | null = null;
 let preloadedSegmentId: string | null = null;
 let eqAudioCtx: AudioContext | null = null;
+let activeSpeechSessionId = 0;
+let activeClauseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearClauseTimer(): void {
+  if (activeClauseTimer) {
+    clearTimeout(activeClauseTimer);
+    activeClauseTimer = null;
+  }
+}
 
 function stopStudioAudio(): void {
   if (activeAudioEl) {
@@ -136,12 +184,12 @@ function attachWarmBaritoneEq(audio: HTMLAudioElement, profile: TtsToneProfile):
     const source = eqAudioCtx.createMediaElementSource(audio);
     const lowShelf = eqAudioCtx.createBiquadFilter();
     lowShelf.type = 'lowshelf';
-    lowShelf.frequency.value = 135;
+    lowShelf.frequency.value = 120;
     lowShelf.gain.value = profile.bassGainDb;
 
     const highShelf = eqAudioCtx.createBiquadFilter();
     highShelf.type = 'highshelf';
-    highShelf.frequency.value = 4500;
+    highShelf.frequency.value = 4000;
     highShelf.gain.value = profile.trebleGainDb;
 
     source.connect(lowShelf);
@@ -252,12 +300,12 @@ export function pickCalmMaleVoice(voices: Speech.Voice[], langPrefix: string): s
     'injoon',
     'hyunsu',
     'hyunsoo',
-    'minsu',
-    'minsung',
     'bongjin',
     'gookmin',
+    'minsu',
+    'minsoo',
+    'minsung',
     'ko-kr-x-kod',
-    'ko-kr-x-koc',
     'eddy',
     'reed',
     'grandpa',
@@ -265,6 +313,8 @@ export function pickCalmMaleVoice(voices: Speech.Voice[], langPrefix: string): s
     'male',
     'man',
     'baritone',
+    '남성',
+    '남자',
     'daniel',
     'alex',
     'matthew',
@@ -278,15 +328,41 @@ export function pickCalmMaleVoice(voices: Speech.Voice[], langPrefix: string): s
     'arthur',
   ];
 
-  // Prefer natural neural / standard male voices first, then novelty/fallback male voices
+  const femaleHints = [
+    'yuna',
+    'sora',
+    'sunhi',
+    'heami',
+    'jihye',
+    'seoyeon',
+    'ko-kr-x-ism',
+    'ko-kr-x-kob',
+    'ko-kr-x-koc',
+    'female',
+    'woman',
+    '여성',
+    '여자',
+    'samantha',
+    'victoria',
+    'karen',
+    'moira',
+  ];
+
+  // Prefer natural neural / standard male voices first, then fallback male voices
   for (const hint of maleHints) {
     const found = matching.find((v) => {
       const hay = `${v.name} ${v.identifier}`.toLowerCase();
-      return hay.includes(hint);
+      return hay.includes(hint) && !femaleHints.some((fh) => hay.includes(fh));
     });
     if (found) return found.identifier;
   }
-  return undefined;
+
+  // Avoid explicitly female voices if any neutral voice exists
+  const nonFemale = matching.find((v) => {
+    const hay = `${v.name} ${v.identifier}`.toLowerCase();
+    return !femaleHints.some((fh) => hay.includes(fh));
+  });
+  return nonFemale?.identifier;
 }
 
 export async function speakSegment(params: {
@@ -348,30 +424,57 @@ export async function speakSegment(params: {
 
     const profile = getToneProfile(params.tone);
     const chosenVoice = params.voiceId || pickCalmMaleVoice(voices, langPrefix);
-    const calmRate = Math.min(1.35, Math.max(0.55, params.rate * profile.fallbackRateMultiplier));
+    const calmRate = Math.min(1.2, Math.max(0.48, params.rate * profile.fallbackRateMultiplier));
+    const clauses = splitDharmaClauses(params.text, profile);
+    const sessionId = ++activeSpeechSessionId;
 
     if (params.bgmDucking !== false) {
       bgmController.setDucked(true);
     }
 
-    Speech.speak(params.text, {
-      language: targetLang,
-      rate: calmRate,
-      pitch: profile.fallbackPitch,
-      voice: chosenVoice,
-      onDone: () => {
+    const speakClauseAt = (clauseIndex: number) => {
+      if (sessionId !== activeSpeechSessionId) return;
+      const clause = clauses[clauseIndex];
+      if (!clause) {
         bgmController.setDucked(false);
         params.onDone?.();
-      },
-      onStopped: () => {
-        bgmController.setDucked(false);
-        params.onStopped?.();
-      },
-      onError: (err) => {
-        bgmController.setDucked(false);
-        params.onError?.(err);
-      },
-    });
+        return;
+      }
+
+      Speech.speak(clause.text, {
+        language: targetLang,
+        rate: calmRate,
+        pitch: profile.fallbackPitch,
+        voice: chosenVoice,
+        onDone: () => {
+          if (sessionId !== activeSpeechSessionId) return;
+          if (clauseIndex >= clauses.length - 1) {
+            bgmController.setDucked(false);
+            params.onDone?.();
+            return;
+          }
+          clearClauseTimer();
+          activeClauseTimer = setTimeout(() => {
+            activeClauseTimer = null;
+            speakClauseAt(clauseIndex + 1);
+          }, clause.pauseAfterMs);
+        },
+        onStopped: () => {
+          if (sessionId !== activeSpeechSessionId) return;
+          clearClauseTimer();
+          bgmController.setDucked(false);
+          params.onStopped?.();
+        },
+        onError: (err) => {
+          if (sessionId !== activeSpeechSessionId) return;
+          clearClauseTimer();
+          bgmController.setDucked(false);
+          params.onError?.(err);
+        },
+      });
+    };
+
+    speakClauseAt(0);
     return { started: true };
   } catch (err) {
     bgmController.setDucked(false);
@@ -388,6 +491,8 @@ export async function speakSegment(params: {
 }
 
 export async function stopSpeaking(): Promise<void> {
+  activeSpeechSessionId += 1;
+  clearClauseTimer();
   stopStudioAudio();
   bgmController.setDucked(false);
   try {

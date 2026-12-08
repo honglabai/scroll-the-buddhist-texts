@@ -11,6 +11,7 @@ import {
   __resetTtsManifestForTest,
   getToneProfile,
   pickCalmMaleVoice,
+  splitDharmaClauses,
 } from '../src/services/ttsService';
 
 jest.mock('react-native', () => ({
@@ -55,6 +56,15 @@ describe('TTS Deep Baritone Voice Engine & BGM Ducking', () => {
       { identifier: 'com.apple.eloquence.ko-KR.Eddy', name: 'Eddy (한국어(한국))', language: 'ko-KR', quality: 'Default' as Voice['quality'] },
     ];
     expect(pickCalmMaleVoice(mockVoices, 'ko')).toBe('com.apple.eloquence.ko-KR.Eddy');
+  });
+
+  test('splitDharmaClauses inserts deliberate meditative pauses for solemn Dharma delivery', () => {
+    const deep = getToneProfile('deep-monk');
+    const clauses = splitDharmaClauses('마음이 고요하면, 온 세상이 맑아진다. 그러니 지금 이 순간을 살펴라.', deep);
+    expect(clauses).toHaveLength(3);
+    expect(clauses[0]).toEqual({ text: '마음이 고요하면,', pauseAfterMs: deep.commaPauseMs });
+    expect(clauses[1]).toEqual({ text: '온 세상이 맑아진다.', pauseAfterMs: deep.sentencePauseMs });
+    expect(clauses[2]).toEqual({ text: '그러니 지금 이 순간을 살펴라.', pauseAfterMs: 0 });
   });
 
   test('bgmController tracks ducked state cleanly', () => {

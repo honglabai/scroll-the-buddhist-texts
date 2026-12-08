@@ -177,17 +177,24 @@ async function renderQuoteCardPngWeb(params: {
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const fontSize =
+    let fontSize =
       params.bodyText.length <= 42
         ? 70
         : params.bodyText.length <= 95
           ? 58
           : params.bodyText.length <= 150
             ? 46
-            : 38;
-    const lineHeight = Math.round(fontSize * 1.44);
+            : params.bodyText.length <= 220
+              ? 38
+              : 32;
     ctx.font = `700 ${fontSize}px "Noto Sans KR", system-ui, sans-serif`;
-    const lines = wrapLines(ctx, params.bodyText, canvas.width - 176).slice(0, 11);
+    let lines = wrapLines(ctx, params.bodyText, canvas.width - 176);
+    while (lines.length > 14 && fontSize > 26) {
+      fontSize -= 2;
+      ctx.font = `700 ${fontSize}px "Noto Sans KR", system-ui, sans-serif`;
+      lines = wrapLines(ctx, params.bodyText, canvas.width - 176);
+    }
+    const lineHeight = Math.round(fontSize * 1.44);
 
     const topicGap = 54;
     const sourceGap = 58;
@@ -233,11 +240,18 @@ async function renderQuoteCardPngWeb(params: {
     ctx.fillText(`${params.workTitle} · ${params.sourceRef}`, 110, 235);
 
     ctx.fillStyle = style.text;
-    ctx.font = '600 50px sans-serif';
-    const lines = wrapLines(ctx, params.bodyText, canvas.width - 220).slice(0, 14);
-    const startY = Math.max(420, 900 - lines.length * 40);
+    let plainFontSize = params.bodyText.length <= 120 ? 50 : params.bodyText.length <= 200 ? 40 : 34;
+    ctx.font = `600 ${plainFontSize}px sans-serif`;
+    let lines = wrapLines(ctx, params.bodyText, canvas.width - 220);
+    while (lines.length > 16 && plainFontSize > 26) {
+      plainFontSize -= 2;
+      ctx.font = `600 ${plainFontSize}px sans-serif`;
+      lines = wrapLines(ctx, params.bodyText, canvas.width - 220);
+    }
+    const plainLineHeight = Math.round(plainFontSize * 1.55);
+    const startY = Math.max(360, 900 - Math.round((lines.length * plainLineHeight) / 2));
     lines.forEach((line, idx) => {
-      ctx.fillText(line, 110, startY + idx * 80);
+      ctx.fillText(line, 110, startY + idx * plainLineHeight);
     });
 
     ctx.fillStyle = style.sub;
@@ -439,11 +453,10 @@ export function ViralShareModal({
                   <Text
                     {...KEEP_ALL_TEXT_PROPS}
                     style={[styles.scenicBody, KEEP_ALL_TEXT_STYLE, OUTLINED_WHITE_TEXT_STYLE]}
-                    numberOfLines={8}
                   >
                     {cardBody}
                   </Text>
-                  <Text style={[styles.scenicSource, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={2}>
+                  <Text style={[styles.scenicSource, OUTLINED_WHITE_TEXT_STYLE]}>
                     {sourceRef}
                   </Text>
                 </View>
@@ -464,7 +477,7 @@ export function ViralShareModal({
                 <Text style={{ color: cardTheme.sub, fontSize: 12, fontWeight: '600' }}>
                   {workTitle} · {sourceRef}
                 </Text>
-                <Text {...KEEP_ALL_TEXT_PROPS} style={[styles.previewBody, { color: cardTheme.text }]} numberOfLines={8}>
+                <Text {...KEEP_ALL_TEXT_PROPS} style={[styles.previewBody, { color: cardTheme.text }]}>
                   {cardBody}
                 </Text>
                 <Text style={{ color: cardTheme.sub, fontSize: 11 }}>{attribution}</Text>

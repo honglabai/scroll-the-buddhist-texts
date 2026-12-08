@@ -34,20 +34,20 @@ describe('Bilingual (Korean / English) Consistency & Open Scriptures Parity', ()
     expect(getLocalizedTopicLabel('마음', 'ko')).toBe('마음');
   });
 
-  it('provides both complete Korean and English approved editions for Diamond and Heart Sutras', async () => {
-    const diamondEds = await repo.getEditionsForWork('work-diamond');
-    expect(diamondEds.some((e) => e.lang === 'ko')).toBe(true);
-    expect(diamondEds.some((e) => e.lang === 'en')).toBe(true);
-    expect(diamondEds.some((e) => e.lang === 'zh' && e.isOriginal)).toBe(true);
+  it('provides complete Korean, English, and original editions for Bulgyodaejeon only', async () => {
+    const works = await repo.getWorks();
+    expect(works).toHaveLength(1);
+    expect(works[0].id).toBe('work-bulgyodaejeon');
 
-    const heartEds = await repo.getEditionsForWork('work-heart');
-    expect(heartEds.some((e) => e.lang === 'ko')).toBe(true);
-    expect(heartEds.some((e) => e.lang === 'en')).toBe(true);
+    const bdEds = await repo.getEditionsForWork('work-bulgyodaejeon');
+    expect(bdEds.some((e) => e.lang === 'ko')).toBe(true);
+    expect(bdEds.some((e) => e.lang === 'en')).toBe(true);
+    expect(bdEds.some((e) => e.lang === 'zh' && e.isOriginal)).toBe(true);
 
-    const diamondKo = await repo.getSegmentText('diamond-01', 'ed-diamond-ko-ws');
-    const diamondEn = await repo.getSegmentText('diamond-01', 'ed-diamond-en-ws');
-    expect(diamondKo?.text).toContain('나는 이렇게 들었다');
-    expect(diamondEn?.text).toContain('Thus have I heard');
+    const bdKo = await repo.getSegmentText('bd-01', 'ed-bulgyodaejeon-ko');
+    const bdEn = await repo.getSegmentText('bd-01', 'ed-bulgyodaejeon-en');
+    expect(bdKo?.text.length).toBeGreaterThan(10);
+    expect(bdEn?.text.length).toBeGreaterThan(10);
   });
 
   it('filters works and search strictly to the active language with zero cross-language leakage', async () => {
@@ -57,7 +57,7 @@ describe('Bilingual (Korean / English) Consistency & Open Scriptures Parity', ()
     for (const lang of ['ko', 'en'] as const) {
       const workIdsForLang = new Set(editions.filter((e) => e.lang === lang).map((e) => e.workId));
       const langWorks = works.filter((w) => workIdsForLang.has(w.id));
-      expect(langWorks.length).toBeGreaterThanOrEqual(lang === 'ko' ? 3 : 8);
+      expect(langWorks).toHaveLength(1);
 
       for (const w of langWorks) {
         const localizedTitle = getLocalizedWorkTitle(w, lang);
@@ -73,10 +73,10 @@ describe('Bilingual (Korean / English) Consistency & Open Scriptures Parity', ()
       }
     }
 
-    const koSearch = await repo.searchSegments('Śrāvastī', undefined, 'ko');
+    const koSearch = await repo.searchSegments('treasure', undefined, 'ko');
     expect(koSearch.length).toBe(0);
 
-    const enSearch = await repo.searchSegments('Śrāvastī', undefined, 'en');
+    const enSearch = await repo.searchSegments('treasure', undefined, 'en');
     expect(enSearch.length).toBeGreaterThan(0);
     expect(enSearch.every((r) => r.edition.lang === 'en')).toBe(true);
     expect(getLocalizedSourceRef(enSearch[0].segment, 'en')).not.toMatch(/[\uAC00-\uD7A3]/);

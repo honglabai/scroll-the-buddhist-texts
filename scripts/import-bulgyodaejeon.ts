@@ -249,76 +249,108 @@ function main() {
     );
   });
 
-  const planId = 'plan-bd-30';
-  const dailyTarget = Math.max(1, Math.ceil(segments.length / 30));
-  const bdPlan: ReadingPlan = {
-    id: planId,
-    title: normalizeNfc(`30일 불교대전 ${segments.length}선 사유`),
-    titleEn: `30-Day Bulgyodaejeon (${segments.length} Passages)`,
-    description: normalizeNfc(
-      `만해 한용운 선생의 『불교대전』 제1품~제9품 핵심 말씀 ${segments.length}편을 30일간 하루 ${dailyTarget}편씩 스와이프하며 음미하는 계획입니다.`
-    ),
-    descriptionEn: `Swipe through ${segments.length} passages across all nine parts of Master Han Yong-un’s Bulgyodaejeon at ${dailyTarget} teachings per day.`,
-    workId: WORK_ID,
-    durationDays: 30,
-    dailyTarget,
+  const buildPlan = (
+    id: string,
+    durationDays: ReadingPlan['durationDays'],
+    title: string,
+    titleEn: string,
+    description: string,
+    descriptionEn: string,
+    pool: Segment[]
+  ): { plan: ReadingPlan; items: PlanItem[] } => {
+    const dailyTarget = Math.max(1, Math.ceil(pool.length / durationDays));
+    const plan: ReadingPlan = {
+      id,
+      title: normalizeNfc(title),
+      titleEn,
+      description: normalizeNfc(description),
+      descriptionEn,
+      workId: WORK_ID,
+      durationDays,
+      dailyTarget,
+    };
+    const items: PlanItem[] = [];
+    for (let dayIdx = 0; dayIdx < durationDays; dayIdx++) {
+      const daySegs = pool
+        .slice(dayIdx * dailyTarget, (dayIdx + 1) * dailyTarget)
+        .map((s) => s.id);
+      if (daySegs.length > 0) {
+        items.push({
+          id: `pi-${id}-${dayIdx + 1}`,
+          planId: id,
+          dayNumber: dayIdx + 1,
+          segmentIds: daySegs,
+        });
+      }
+    }
+    return { plan, items };
   };
 
-  const bdPlanItems: PlanItem[] = [];
-  for (let dayIdx = 0; dayIdx < 30; dayIdx++) {
-    const daySegs = segments
-      .slice(dayIdx * dailyTarget, (dayIdx + 1) * dailyTarget)
-      .map((s) => s.id);
-    if (daySegs.length > 0) {
-      bdPlanItems.push({
-        id: `pi-${planId}-${dayIdx + 1}`,
-        planId,
-        dayNumber: dayIdx + 1,
-        segmentIds: daySegs,
-      });
-    }
-  }
+  const part1And2 = segments.filter((s) => s.sectionId === 'sec-bd-part-1' || s.sectionId === 'sec-bd-part-2');
+  const part6And7 = segments.filter((s) => s.sectionId === 'sec-bd-part-6' || s.sectionId === 'sec-bd-part-7');
 
-  const prevWorks = existing.works.filter((w) => w.id !== WORK_ID);
-  const prevEditions = existing.editions.filter((e) => e.workId !== WORK_ID);
-  const prevRights = existing.manifest.entries.filter((e) => e.workId !== WORK_ID);
-  const prevSections = existing.sections.filter((s) => s.workId !== WORK_ID);
-  const prevSegments = existing.segments.filter((s) => s.workId !== WORK_ID);
-  const prevBdSegIds = new Set(
-    existing.segments.filter((s) => s.workId === WORK_ID).map((s) => s.id)
-  );
-  const newSegIds = new Set(segments.map((s) => s.id));
-  const prevTexts = existing.segmentTexts.filter(
-    (t) => !prevBdSegIds.has(t.segmentId) && !newSegIds.has(t.segmentId)
-  );
-  const prevAnns = existing.annotations.filter(
-    (a) => !prevBdSegIds.has(a.segmentId) && !newSegIds.has(a.segmentId)
-  );
-  const prevPlans = existing.plans.filter((p) => p.id !== planId);
-  const prevPlanItems = existing.planItems.filter((pi) => pi.planId !== planId);
+  const builtPlans = [
+    buildPlan(
+      'plan-bd-7',
+      7,
+      '7일 불교대전 핵심 입문',
+      '7-Day Bulgyodaejeon Essentials',
+      '제1품 서품과 제2품 교리강령품의 핵심 가르침을 7일간 차분히 음미하는 입문 계획입니다.',
+      'Reflect on the core teachings of Parts 1 and 2 of Bulgyodaejeon over 7 days.',
+      part1And2.slice(0, 35)
+    ),
+    buildPlan(
+      'plan-bd-30',
+      30,
+      `30일 불교대전 ${segments.length}선 사유`,
+      `30-Day Bulgyodaejeon (${segments.length} Passages)`,
+      `만해 한용운 선생의 『불교대전』 제1품~제9품 말씀 ${segments.length}편을 30일간 스와이프하며 음미하는 계획입니다.`,
+      `Swipe through all ${segments.length} passages across all nine parts of Master Han Yong-un’s Bulgyodaejeon in 30 days.`,
+      segments
+    ),
+    buildPlan(
+      'plan-bd-practice',
+      9,
+      '9일 마음 다스림 · 자치와 대치',
+      '9-Day Mind Cultivation & Ethics',
+      '제6품 자치품과 제7품 대치품의 일상 수행·관계·자비 말씀을 9일간 집중 실천하는 계획입니다.',
+      'Practice daily self-cultivation and compassionate ethics from Parts 6 and 7 over 9 days.',
+      part6And7
+    ),
+    buildPlan(
+      'plan-bd-100',
+      100,
+      `100일 불교대전 ${segments.length}선 순례`,
+      `100-Day Bulgyodaejeon Pilgrimage (${segments.length})`,
+      `『불교대전』 ${segments.length}편 전체를 하루 약 ${Math.max(1, Math.ceil(segments.length / 100))}편씩 100일간 깊게 완독하는 장기 순례입니다.`,
+      `A steady 100-day pilgrimage through all ${segments.length} passages of Bulgyodaejeon.`,
+      segments
+    ),
+  ];
 
+  // Keep ONLY Bulgyodaejeon (remove all other scriptures and cross-work links)
   const nextPack: ContentPack = {
     manifest: {
       ...existing.manifest,
       version: existing.manifest.version ?? '1.0.0',
-      generatedAt: '2026-11-27',
-      entries: [...rightsEntries, ...prevRights],
+      generatedAt: '2026-12-09',
+      entries: rightsEntries,
     } as ContentPack['manifest'],
-    works: [work, ...prevWorks],
-    editions: [...editions, ...prevEditions],
-    sections: [...sections, ...prevSections],
-    segments: [...segments, ...prevSegments],
-    segmentTexts: [...segmentTexts, ...prevTexts],
-    alignments: existing.alignments,
-    annotations: [...annotations, ...prevAnns],
-    relatedLinks: existing.relatedLinks,
-    plans: [bdPlan, ...prevPlans],
-    planItems: [...bdPlanItems, ...prevPlanItems],
+    works: [work],
+    editions,
+    sections,
+    segments,
+    segmentTexts,
+    alignments: [],
+    annotations,
+    relatedLinks: [],
+    plans: builtPlans.map((b) => b.plan),
+    planItems: builtPlans.flatMap((b) => b.items),
   };
 
   fs.writeFileSync(packPath, JSON.stringify(nextPack, null, 2), 'utf-8');
   console.log(
-    `Imported Bulgyodaejeon (${segments.length} passages across ${sections.length} parts). Total works=${nextPack.works.length}, editions=${nextPack.editions.length}, segments=${nextPack.segments.length}, plans=${nextPack.plans.length}.`
+    `Imported Bulgyodaejeon-only pack (${segments.length} passages across ${sections.length} parts). Total works=${nextPack.works.length}, editions=${nextPack.editions.length}, segments=${nextPack.segments.length}, plans=${nextPack.plans.length}.`
   );
 }
 

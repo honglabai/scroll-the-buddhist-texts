@@ -22,6 +22,7 @@ import type {
   ReadingPlan,
   RelatedLink,
   RightsManifestEntry,
+  Section,
   Segment,
   SegmentText,
   ThemeMode,
@@ -66,6 +67,7 @@ interface AppContextValue {
   currentMode: ReadingMode;
   activeTopic: string | null;
   editionsForCurrentWork: Edition[];
+  sectionsForCurrentWork: Section[];
   currentEdition: Edition | null;
   feedItems: FeedItem[];
   currentSegmentIndex: number;
@@ -158,6 +160,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [allWorks, setAllWorks] = useState<Work[]>([]);
   const [allEditions, setAllEditions] = useState<Edition[]>([]);
+  const [sectionsForCurrentWork, setSectionsForCurrentWork] = useState<Section[]>([]);
   const [currentWork, setCurrentWork] = useState<Work | null>(null);
   const [currentMode, setCurrentMode] = useState<ReadingMode>('sequential');
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
@@ -277,9 +280,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       allowOriginalSelection = false
     ) => {
       const repo = repoRef.current;
-      const rawEditions = await repo.getEditionsForWork(work.id);
+      const [rawEditions, workSections] = await Promise.all([
+        repo.getEditionsForWork(work.id),
+        repo.getSectionsForWork(work.id),
+      ]);
       const relevantEditions = rawEditions.filter((e) => e.lang === targetLang || e.isOriginal);
       setEditionsForCurrentWork(relevantEditions);
+      setSectionsForCurrentWork(workSections);
 
       const candidatePreferred = preferredEditionId
         ? relevantEditions.find(
@@ -1094,6 +1101,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     currentMode,
     activeTopic,
     editionsForCurrentWork,
+    sectionsForCurrentWork,
     currentEdition,
     feedItems,
     currentSegmentIndex,
