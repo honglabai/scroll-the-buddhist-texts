@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     bgmEnabled: true,
     durationMinutes: 15,
     loopAtEnd: true,
+    randomOrder: true,
   },
 };
 

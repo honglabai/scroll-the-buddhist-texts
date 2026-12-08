@@ -16,9 +16,8 @@ export default function TabLayout() {
   const {
     palette,
     strings,
-    settings,
     autoScrollRunning,
-    startAutoScroll,
+    meditationImmersive,
     stopAutoScroll,
     setAutoScrollSetupOpen,
   } = useApp();
@@ -33,27 +32,29 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: onScrollTab ? '#FFFFFF' : palette.coral,
         tabBarInactiveTintColor: onScrollTab ? '#FFFFFF' : isDark ? '#97A39B' : '#7A766E',
-        tabBarStyle: onScrollTab
-          ? {
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'transparent',
-              borderTopWidth: 0,
-              elevation: 0,
-              shadowOpacity: 0,
-              height: 68,
-              paddingBottom: 8,
-              paddingTop: 6,
-            }
-          : {
-              backgroundColor: isDark ? '#191D1A' : '#FAF8F4',
-              borderTopColor: isDark ? '#272D29' : '#EAE4D9',
-              height: 68,
-              paddingBottom: 8,
-              paddingTop: 6,
-            },
+        tabBarStyle: meditationImmersive
+          ? { display: 'none' }
+          : onScrollTab
+            ? {
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'transparent',
+                borderTopWidth: 0,
+                elevation: 0,
+                shadowOpacity: 0,
+                height: 68,
+                paddingBottom: 8,
+                paddingTop: 6,
+              }
+            : {
+                backgroundColor: isDark ? '#191D1A' : '#FAF8F4',
+                borderTopColor: isDark ? '#272D29' : '#EAE4D9',
+                height: 68,
+                paddingBottom: 8,
+                paddingTop: 6,
+              },
         tabBarLabelStyle: onScrollTab
           ? [
               {
@@ -109,11 +110,7 @@ export default function TabLayout() {
               stopAutoScroll();
               return;
             }
-            if (!settings.autoScroll?.configured) {
-              setAutoScrollSetupOpen(true);
-            } else {
-              startAutoScroll();
-            }
+            setAutoScrollSetupOpen(true);
             router.push('/(tabs)/scroll');
           },
         }}
@@ -139,7 +136,11 @@ export default function TabLayout() {
                 },
               ]}
             >
-              <Ionicons name={autoScrollRunning ? 'pause' : 'play'} size={16} color="#FFFFFF" />
+              <Ionicons
+                name={autoScrollRunning ? 'pause' : 'flower-outline'}
+                size={16}
+                color="#FFFFFF"
+              />
             </View>
           ),
         }}

@@ -120,7 +120,10 @@ interface AppContextValue {
 
   autoScrollRunning: boolean;
   autoScrollSetupOpen: boolean;
+  meditationHudVisible: boolean;
+  meditationImmersive: boolean;
   setAutoScrollSetupOpen: (open: boolean) => void;
+  setMeditationHudVisible: (visible: boolean) => void;
   startAutoScroll: () => void;
   stopAutoScroll: () => void;
   updateAutoScrollConfig: (patch: Partial<AutoScrollConfig>) => Promise<void>;
@@ -173,6 +176,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ttsActiveSegmentId, setTtsActiveSegmentId] = useState<string | null>(null);
   const [autoScrollRunning, setAutoScrollRunning] = useState(false);
   const [autoScrollSetupOpen, setAutoScrollSetupOpen] = useState(false);
+  const [meditationHudVisible, setMeditationHudVisible] = useState(false);
+  const meditationImmersive = autoScrollRunning && !meditationHudVisible;
   const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [isStandalonePwa, setIsStandalonePwa] = useState(false);
 
@@ -937,6 +942,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         bgmEnabled: true,
         durationMinutes: 15,
         loopAtEnd: true,
+        randomOrder: true,
       };
       const next: AppSettings = {
         ...settings,
@@ -952,11 +958,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startAutoScroll = useCallback(() => {
+    setMeditationHudVisible(false);
     setAutoScrollRunning(true);
   }, []);
 
   const stopAutoScroll = useCallback(() => {
     setAutoScrollRunning(false);
+    setMeditationHudVisible(false);
     void stopSpeaking();
     setTtsActiveSegmentId(null);
   }, []);
@@ -1122,7 +1130,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     previewTtsVoice,
     autoScrollRunning,
     autoScrollSetupOpen,
+    meditationHudVisible,
+    meditationImmersive,
     setAutoScrollSetupOpen,
+    setMeditationHudVisible,
     startAutoScroll,
     stopAutoScroll,
     updateAutoScrollConfig,

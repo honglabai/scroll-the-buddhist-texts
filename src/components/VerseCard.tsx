@@ -48,6 +48,7 @@ interface VerseCardProps {
   isTtsActive: boolean;
   isBgmEnabled?: boolean;
   scenicBackdropActive?: boolean;
+  immersive?: boolean;
   canGoNext: boolean;
   onNext: () => void;
   onToggleBgm?: () => void;
@@ -75,6 +76,7 @@ export function VerseCard({
   noteCount,
   isTtsActive,
   isBgmEnabled = true,
+  immersive = false,
   canGoNext,
   onNext,
   onToggleBgm,
@@ -159,29 +161,38 @@ export function VerseCard({
       )}
 
       {/* Discreet Counter + Draft Status Pill below Floating Top Bar */}
-      <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 4 }]}>
-        <View style={styles.counterBadge}>
-          <Text style={[styles.counterBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
-            {index + 1} / {total}
-          </Text>
-        </View>
-        {hasParaphrase && (
-          <View style={styles.draftBadge}>
-            <Text style={[styles.draftBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
-              {strings.shortCard.draftBadge}
+      {!immersive && (
+        <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 4 }]}>
+          <View style={styles.counterBadge}>
+            <Text style={[styles.counterBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
+              {index + 1} / {total}
             </Text>
           </View>
-        )}
-      </View>
+          {hasParaphrase && (
+            <View style={styles.draftBadge}>
+              <Text style={[styles.draftBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
+                {strings.shortCard.draftBadge}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {/* Full-Screen Content Stage */}
       <View
         style={[
           styles.contentStage,
-          {
-            paddingTop: topHeaderClearance + 42,
-            paddingBottom: bottomInset + 36,
-          },
+          immersive
+            ? {
+                paddingLeft: 24,
+                paddingRight: 24,
+                paddingTop: topInset + 24,
+                paddingBottom: 24,
+              }
+            : {
+                paddingTop: topHeaderClearance + 42,
+                paddingBottom: bottomInset + 36,
+              },
         ]}
       >
         <View style={styles.centeredPassage}>
@@ -229,38 +240,40 @@ export function VerseCard({
           </Text>
 
           {/* Quick Inline Expansion Chips (Full Translation / Full Modal / Original Text) */}
-          <View style={styles.inlineToggleRow}>
-            {hasParaphrase && (
-              <Pressable
-                onPress={() => setShowFullTranslation((v) => !v)}
-                accessibilityRole="button"
-                style={styles.inlineChip}
-              >
-                <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
-                  {showFullTranslation
-                    ? strings.shortCard.hideFullTranslation
-                    : strings.shortCard.fullTranslation}
-                </Text>
-              </Pressable>
-            )}
-            {(isVeryLong || Boolean(item.originalText)) && (
-              <Pressable
-                onPress={() => setLongReadOpen(true)}
-                accessibilityRole="button"
-                style={styles.inlineChip}
-              >
-                <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
-                  {item.originalText
-                    ? strings.shortCard.originalLabel
-                    : strings.scrollUi.fullScreenView}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          {!immersive && (
+            <View style={styles.inlineToggleRow}>
+              {hasParaphrase && (
+                <Pressable
+                  onPress={() => setShowFullTranslation((v) => !v)}
+                  accessibilityRole="button"
+                  style={styles.inlineChip}
+                >
+                  <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
+                    {showFullTranslation
+                      ? strings.shortCard.hideFullTranslation
+                      : strings.shortCard.fullTranslation}
+                  </Text>
+                </Pressable>
+              )}
+              {(isVeryLong || Boolean(item.originalText)) && (
+                <Pressable
+                  onPress={() => setLongReadOpen(true)}
+                  accessibilityRole="button"
+                  style={styles.inlineChip}
+                >
+                  <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
+                    {item.originalText
+                      ? strings.shortCard.originalLabel
+                      : strings.scrollUi.fullScreenView}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Bottom-Center Next Passage / Vertical Swipe Affordance above Transparent Tab Bar */}
-        {canGoNext && (
+        {!immersive && canGoNext && (
           <Pressable
             onPress={onNext}
             accessibilityRole="button"
@@ -276,15 +289,16 @@ export function VerseCard({
       </View>
 
       {/* Right-Side Vertical Viral & Engagement Rail (Music Toggle at Top) */}
-      <View
-        style={[
-          styles.rightViralRail,
-          {
-            bottom: bottomInset + (isCompact ? 8 : 14),
-            gap: isCompact ? 5 : 8,
-          },
-        ]}
-      >
+      {!immersive && (
+        <View
+          style={[
+            styles.rightViralRail,
+            {
+              bottom: bottomInset + (isCompact ? 8 : 14),
+              gap: isCompact ? 5 : 8,
+            },
+          ]}
+        >
         {onToggleBgm && (
           <ShortsActionButton
             icon={isBgmEnabled ? 'musical-notes' : 'volume-mute-outline'}
@@ -348,6 +362,7 @@ export function VerseCard({
           <Text style={[styles.percentBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>{progressPct}%</Text>
         </View>
       </View>
+      )}
 
       {/* Full Passage + 1914 Original Text Reader Modal */}
       <Modal

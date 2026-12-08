@@ -72,7 +72,9 @@ export default function ScrollReaderScreen() {
     stopTts,
     autoScrollRunning,
     autoScrollSetupOpen,
+    meditationImmersive,
     setAutoScrollSetupOpen,
+    setMeditationHudVisible,
     stopAutoScroll,
     clearTargetSegment,
   } = useApp();
@@ -88,6 +90,7 @@ export default function ScrollReaderScreen() {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
+  const visitedRandomRef = useRef<Set<number>>(new Set());
 
   const autoCfg = settings.autoScroll ?? {
     configured: false,
@@ -97,7 +100,26 @@ export default function ScrollReaderScreen() {
     bgmEnabled: true,
     durationMinutes: 15,
     loopAtEnd: true,
+    randomOrder: true,
   };
+
+  const pickNextRandomIndex = useCallback((currentIdx: number, total: number): number => {
+    if (total <= 1) return 0;
+    const visited = visitedRandomRef.current;
+    visited.add(currentIdx);
+    if (visited.size >= total) {
+      visited.clear();
+      visited.add(currentIdx);
+    }
+    const candidates: number[] = [];
+    for (let i = 0; i < total; i++) {
+      if (!visited.has(i)) candidates.push(i);
+    }
+    const pool = candidates.length > 0 ? candidates : [0];
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    visited.add(picked);
+    return picked;
+  }, []);
 
   useEffect(() => bgmController.subscribe(setBgmEnabled), []);
 
@@ -203,18 +225,34 @@ export default function ScrollReaderScreen() {
     if (!item) return;
 
     let cancelled = false;
+    const useRandom = autoCfg.randomOrder !== false;
+    const nextPlannedIndex =
+      useRandom && feedItems.length > 1
+        ? pickNextRandomIndex(currentSegmentIndex, feedItems.length)
+        : currentSegmentIndex < feedItems.length - 1
+          ? currentSegmentIndex + 1
+          : autoCfg.loopAtEnd && feedItems.length > 0
+            ? 0
+            : -1;
+
     const advanceNext = () => {
       if (cancelled) return;
-      if (currentSegmentIndex < feedItems.length - 1) {
-        flatListRef.current?.scrollToIndex({
-          index: currentSegmentIndex + 1,
-          animated: !reduceMotionEffective,
-        });
-      } else if (autoCfg.loopAtEnd && feedItems.length > 0) {
-        flatListRef.current?.scrollToIndex({
-          index: 0,
-          animated: !reduceMotionEffective,
-        });
+      if (nextPlannedIndex >= 0) {
+        if (useRandom) {
+          flatListRef.current?.scrollToOffset({
+            offset: nextPlannedIndex * feedHeight,
+            animated: false,
+          });
+          const nextItem = feedItems[nextPlannedIndex];
+          if (nextItem) {
+            onSegmentFocused(nextItem.segment.id, nextPlannedIndex);
+          }
+        } else {
+          flatListRef.current?.scrollToIndex({
+            index: nextPlannedIndex,
+            animated: !reduceMotionEffective,
+          });
+        }
       } else {
         stopAutoScroll();
         setNoticeBanner(strings.autoScroll.finishedNotice);
@@ -222,14 +260,8 @@ export default function ScrollReaderScreen() {
     };
 
     if (autoCfg.readAloud) {
-      const nextIdx =
-        currentSegmentIndex < feedItems.length - 1
-          ? currentSegmentIndex + 1
-          : autoCfg.loopAtEnd
-            ? 0
-            : -1;
-      if (nextIdx >= 0 && feedItems[nextIdx]) {
-        void preloadStudioAudio(feedItems[nextIdx].segment.id);
+      if (nextPlannedIndex >= 0 && feedItems[nextPlannedIndex]) {
+        void preloadStudioAudio(feedItems[nextPlannedIndex].segment.id);
       }
 
       const quoteText =
@@ -280,6 +312,10 @@ export default function ScrollReaderScreen() {
     autoCfg.postTtsDelaySec,
     autoCfg.noTtsDelaySec,
     autoCfg.loopAtEnd,
+    autoCfg.randomOrder,
+    pickNextRandomIndex,
+    feedHeight,
+    onSegmentFocused,
     appLanguage,
     settings.ttsRate,
     settings.ttsTone,
@@ -387,13 +423,14 @@ export default function ScrollReaderScreen() {
           </View>
         ) : null}
 
-        {/* Minimalist Floating Top Pill Navigation (YouTube Shorts Overlay Controls) */}
-        <View
-          style={[
-            styles.floatingTopBar,
-            { paddingTop: Math.max(insets.top, 8) },
-          ]}
-        >
+        {/* Minimalist Floating Top Pill Navigation (Hidden during immersive Meditation) */}
+        {!meditationImmersive && (
+          <View
+            style={[
+              styles.floatingTopBar,
+              { paddingTop: Math.max(insets.top, 8) },
+            ]}
+          >
           <View style={styles.topLeftGroup}>
             <Pressable
               onPress={() => setAppLanguage(appLanguage === 'ko' ? 'en' : 'ko')}
@@ -470,8 +507,9 @@ export default function ScrollReaderScreen() {
             </Pressable>
           </View>
         </View>
+        )}
 
-        {autoScrollRunning && (
+        {autoScrollRunning && !meditationImmersive && (
           <View
             style={[
               styles.autoScrollPill,
@@ -483,7 +521,7 @@ export default function ScrollReaderScreen() {
               },
             ]}
           >
-            <Ionicons name="play-circle" size={16} color="#98E8B9" />
+            <Ionicons name="flower" size={16} color="#98E8B9" />
             <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
               {strings.autoScroll.runningBadge}
               {autoCfg.durationMinutes > 0
@@ -493,6 +531,18 @@ export default function ScrollReaderScreen() {
                   })()
                 : ' · ∞'}
             </Text>
+            <Pressable
+              onPress={() => setMeditationHudVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel={strings.autoScroll.hideControlsBtn}
+              hitSlop={8}
+              style={styles.zenReenterChip}
+            >
+              <Ionicons name="eye-off-outline" size={13} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                {strings.autoScroll.hideControlsBtn}
+              </Text>
+            </Pressable>
             <Pressable
               onPress={() => setAutoScrollSetupOpen(true)}
               accessibilityRole="button"
@@ -544,6 +594,7 @@ export default function ScrollReaderScreen() {
             ref={flatListRef}
             style={styles.feedList}
             data={feedItems}
+            extraData={`${meditationImmersive}-${ttsActiveSegmentId ?? ''}-${bgmEnabled}`}
             keyExtractor={(item) => item.segment.id}
             pagingEnabled
             snapToInterval={feedHeight}
@@ -609,6 +660,7 @@ export default function ScrollReaderScreen() {
                 isTtsActive={ttsActiveSegmentId === item.segment.id}
                 isBgmEnabled={bgmEnabled}
                 scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
+                immersive={meditationImmersive}
                 canGoNext={index < feedItems.length - 1}
                 onNext={() => scrollToIndex(index + 1)}
                 onToggleBgm={() => bgmController.toggle()}
@@ -624,6 +676,16 @@ export default function ScrollReaderScreen() {
                 }}
               />
             )}
+          />
+        )}
+
+        {/* Full-Screen Single-Tap Overlay in Immersive Meditation Mode to Reveal Menus */}
+        {meditationImmersive && (
+          <Pressable
+            onPress={() => setMeditationHudVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={strings.autoScroll.tapToRevealNote}
+            style={styles.immersiveTapOverlay}
           />
         )}
       </View>
@@ -970,6 +1032,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
+  },
+  zenReenterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  immersiveTapOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
+    backgroundColor: 'transparent',
   },
   endCard: {
     padding: 24,

@@ -649,6 +649,22 @@ export default function MyScreen() {
           <View style={[styles.rowBetween, { marginTop: 10 }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.autoScroll.randomOrderLabel}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.autoScroll.randomOrderHint}
+              </Text>
+            </View>
+            <Switch
+              value={settings.autoScroll?.randomOrder ?? true}
+              onValueChange={(val) => updateAutoScrollConfig({ randomOrder: val, configured: true })}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
                 {strings.autoScroll.loopLabel}
               </Text>
               <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>

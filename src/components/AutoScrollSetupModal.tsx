@@ -7,7 +7,7 @@ import { MIN_TOUCH_SIZE } from './theme';
 
 const POST_TTS_DELAY_OPTIONS = [1, 2, 3, 5, 8];
 const NO_TTS_DELAY_OPTIONS = [5, 8, 10, 15, 20, 30];
-const DURATION_OPTIONS = [0, 5, 10, 15, 30, 60];
+const DURATION_OPTIONS = [5, 10, 15, 30, 60, 0];
 
 const DEFAULT_DRAFT: AutoScrollConfig = {
   configured: false,
@@ -17,6 +17,7 @@ const DEFAULT_DRAFT: AutoScrollConfig = {
   bgmEnabled: true,
   durationMinutes: 15,
   loopAtEnd: true,
+  randomOrder: true,
 };
 
 export function AutoScrollSetupModal({
@@ -95,83 +96,7 @@ export function AutoScrollSetupModal({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
-            <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
-                  {strings.autoScroll.readAloudLabel}
-                </Text>
-                <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
-                  {strings.autoScroll.readAloudHint}
-                </Text>
-              </View>
-              <Switch
-                value={draft.readAloud}
-                onValueChange={(val) => setDraft((prev) => ({ ...prev, readAloud: val }))}
-                trackColor={{ false: palette.border, true: palette.coral }}
-              />
-            </View>
-
-            <View style={[styles.block, { borderBottomColor: palette.border }]}>
-              <Text style={[styles.rowTitle, { color: palette.textPrimary, marginBottom: 10 }]}>
-                {draft.readAloud
-                  ? strings.autoScroll.postTtsDelayLabel
-                  : strings.autoScroll.noTtsDelayLabel}
-              </Text>
-              <View style={styles.chipRow}>
-                {(draft.readAloud ? POST_TTS_DELAY_OPTIONS : NO_TTS_DELAY_OPTIONS).map((sec) => {
-                  const selected = draft.readAloud
-                    ? draft.postTtsDelaySec === sec
-                    : draft.noTtsDelaySec === sec;
-                  return (
-                    <Pressable
-                      key={sec}
-                      onPress={() =>
-                        setDraft((prev) =>
-                          prev.readAloud
-                            ? { ...prev, postTtsDelaySec: sec }
-                            : { ...prev, noTtsDelaySec: sec },
-                        )
-                      }
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: selected ? palette.coral : palette.surfaceElevated,
-                          borderColor: selected ? palette.coral : palette.border,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                    >
-                      <Text
-                        style={{
-                          color: selected ? '#FFFFFF' : palette.textPrimary,
-                          fontWeight: '700',
-                          fontSize: 13,
-                        }}
-                      >
-                        {strings.autoScroll.secondsUnit(sec)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
-                  {strings.autoScroll.bgmLabel}
-                </Text>
-                <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
-                  {strings.autoScroll.bgmHint}
-                </Text>
-              </View>
-              <Switch
-                value={draft.bgmEnabled}
-                onValueChange={(val) => setDraft((prev) => ({ ...prev, bgmEnabled: val }))}
-                trackColor={{ false: palette.border, true: palette.coral }}
-              />
-            </View>
-
+            {/* 1. Meditation Duration */}
             <View style={[styles.block, { borderBottomColor: palette.border }]}>
               <Text style={[styles.rowTitle, { color: palette.textPrimary, marginBottom: 10 }]}>
                 {strings.autoScroll.durationLabel}
@@ -209,23 +134,110 @@ export function AutoScrollSetupModal({
               </View>
             </View>
 
+            {/* 2. Background Music */}
             <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
               <View style={{ flex: 1, paddingRight: 12 }}>
                 <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
-                  {strings.autoScroll.loopLabel}
+                  {strings.autoScroll.bgmLabel}
                 </Text>
                 <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
-                  {strings.autoScroll.loopHint}
+                  {strings.autoScroll.bgmHint}
                 </Text>
               </View>
               <Switch
-                value={draft.loopAtEnd}
-                onValueChange={(val) => setDraft((prev) => ({ ...prev, loopAtEnd: val }))}
+                value={draft.bgmEnabled}
+                onValueChange={(val) => setDraft((prev) => ({ ...prev, bgmEnabled: val }))}
+                trackColor={{ false: palette.border, true: palette.coral }}
+              />
+            </View>
+
+            {/* 3. Read Aloud & Wait Timing */}
+            <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  {strings.autoScroll.readAloudLabel}
+                </Text>
+                <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
+                  {strings.autoScroll.readAloudHint}
+                </Text>
+              </View>
+              <Switch
+                value={draft.readAloud}
+                onValueChange={(val) => setDraft((prev) => ({ ...prev, readAloud: val }))}
+                trackColor={{ false: palette.border, true: palette.coral }}
+              />
+            </View>
+
+            <View style={[styles.block, { borderBottomColor: palette.border }]}>
+              <Text style={[styles.rowTitle, { color: palette.textPrimary, marginBottom: 10 }]}>
+                {draft.readAloud
+                  ? strings.autoScroll.postTtsDelayLabel
+                  : strings.autoScroll.noTtsDelayLabel}
+              </Text>
+              <View style={styles.chipRow}>
+                {(draft.readAloud ? POST_TTS_DELAY_OPTIONS : NO_TTS_DELAY_OPTIONS).map((sec) => {
+                  const selected = draft.readAloud
+                    ? draft.postTtsDelaySec === sec
+                    : draft.noTtsDelaySec === sec;
+                  return (
+                    <Pressable
+                      key={sec}
+                      onPress={() =>
+                        setDraft((prev) =>
+                          prev.readAloud
+                            ? { ...prev, postTtsDelaySec: sec }
+                            : { ...prev, noTtsDelaySec: sec }
+                        )
+                      }
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: selected ? palette.coral : palette.surfaceElevated,
+                          borderColor: selected ? palette.coral : palette.border,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Text
+                        style={{
+                          color: selected ? '#FFFFFF' : palette.textPrimary,
+                          fontWeight: '700',
+                          fontSize: 13,
+                        }}
+                      >
+                        {strings.autoScroll.secondsUnit(sec)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* 4. Random Passage Order */}
+            <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  {strings.autoScroll.randomOrderLabel}
+                </Text>
+                <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
+                  {strings.autoScroll.randomOrderHint}
+                </Text>
+              </View>
+              <Switch
+                value={draft.randomOrder ?? true}
+                onValueChange={(val) => setDraft((prev) => ({ ...prev, randomOrder: val }))}
                 trackColor={{ false: palette.border, true: palette.coral }}
               />
             </View>
 
             <View style={[styles.infoBox, { backgroundColor: palette.surfaceElevated }]}>
+              <Ionicons name="eye-off-outline" size={16} color={palette.coral} />
+              <Text style={[styles.infoText, { color: palette.textSecondary }]}>
+                {strings.autoScroll.tapToRevealNote}
+              </Text>
+            </View>
+
+            <View style={[styles.infoBox, { backgroundColor: palette.surfaceElevated, marginTop: 8 }]}>
               <Ionicons name="sunny-outline" size={16} color={palette.coral} />
               <Text style={[styles.infoText, { color: palette.textSecondary }]}>
                 {strings.autoScroll.wakeLockNote}
@@ -251,9 +263,9 @@ export function AutoScrollSetupModal({
               style={[styles.primaryBtn, { backgroundColor: palette.coral }]}
               accessibilityRole="button"
             >
-              <Ionicons name="play" size={16} color="#FFFFFF" />
+              <Ionicons name="flower-outline" size={17} color="#FFFFFF" />
               <Text
-                style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}
+                style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -342,9 +354,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   infoBox: {
-    marginTop: 14,
+    marginTop: 12,
     borderRadius: 12,
-    padding: 12,
+    padding: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

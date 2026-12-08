@@ -245,6 +245,7 @@ export interface AutoScrollConfig {
   bgmEnabled: boolean;
   durationMinutes: number; // 0 = continuous loop
   loopAtEnd: boolean;
+  randomOrder?: boolean;
 }
 
 export type TtsTonePreset = 'deep-monk' | 'warm-baritone' | 'calm-natural';
