@@ -14,6 +14,8 @@ import type {
 export interface AppStrings {
   appName: string;
   appShort: string;
+  brandSlogan: string;
+  brandSubSlogan: string;
   tabs: {
     home: string;
     today: string;
@@ -327,8 +329,10 @@ export interface AppStrings {
 }
 
 const KO_STRINGS: AppStrings = {
-  appName: '마음스크롤',
-  appShort: '마음스크롤',
+  appName: '마음공덕',
+  appShort: '마음공덕',
+  brandSlogan: '마음을 비우고, 공덕을 채우다',
+  brandSubSlogan: '하루 한 말씀, 하루 한 공덕',
   tabs: {
     home: '홈',
     today: '오늘',
@@ -340,9 +344,9 @@ const KO_STRINGS: AppStrings = {
     my: 'My',
   },
   today: {
-    journeyTitle: '경전을 지나는 여정',
+    journeyTitle: '만해 한용운의 『불교대전』',
     chooseText: '품별 탐색',
-    verseByVerseBadge: '한 구절씩',
+    verseByVerseBadge: '하루 한 말씀 · 하루 한 공덕',
     resumeFrom: (ref) => `${ref}에서 이어가기`,
     continueReading: '계속 읽기',
     otherWaysTitle: '마음을 맑히는 또 다른 길',
@@ -746,8 +750,10 @@ const KO_STRINGS: AppStrings = {
 };
 
 const EN_STRINGS: AppStrings = {
-  appName: 'Dharma Scroll',
-  appShort: 'Dharma Scroll',
+  appName: 'Mindful Merit',
+  appShort: 'Mindful Merit',
+  brandSlogan: 'Cultivate peace. Cultivate goodness.',
+  brandSubSlogan: 'One teaching a day, one merit a day.',
   tabs: {
     home: 'Home',
     today: 'Today',
@@ -759,9 +765,9 @@ const EN_STRINGS: AppStrings = {
     my: 'My',
   },
   today: {
-    journeyTitle: 'Journey Through Scriptures',
+    journeyTitle: 'Manhae Han Yong-un’s Bulgyodaejeon',
     chooseText: 'Browse Parts',
-    verseByVerseBadge: 'Verse by Verse',
+    verseByVerseBadge: 'One Teaching · One Merit',
     resumeFrom: (ref) => `Continue from ${ref}`,
     continueReading: 'Continue Reading',
     otherWaysTitle: 'More Ways to Grow',

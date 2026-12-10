@@ -23,7 +23,7 @@ export async function scheduleDailyPlanReminder(params: {
     await Notifications.scheduleNotificationAsync({
       identifier: `plan-reminder-${params.planId}`,
       content: {
-        title: '마음스크롤 · 오늘의 경전',
+        title: '마음공덕 · 오늘의 말씀',
         body: `${params.planTitle} — 오늘의 구절을 천천히 읽어보세요.`,
       },
       trigger: {

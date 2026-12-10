@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLotusMark } from '../../src/components/BrandLotusMark';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { ARTWORK_PRESETS, resolvePageArtwork } from '../../src/components/pageArtworks';
 import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from '../../src/components/theme';
@@ -104,34 +105,59 @@ export default function TodayScreen() {
     <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.innerStage}>
-          {/* Top Editorial Date Header + Read Streak Pill + Profile/Settings */}
-          <View style={styles.topHeader}>
-            <Text style={[styles.dateTitle, { color: palette.textPrimary, fontFamily: serifTitleFont }]}>
-              {dateLabel}
-            </Text>
-
-            <View style={styles.headerActions}>
-              <View
-                accessibilityLabel={`${strings.today.streakLabel} ${readEventsCount}`}
-                style={[
-                  styles.streakPill,
-                  getLiquidGlassButtonStyle('secondary', palette.mode),
-                ]}
-              >
-                <Ionicons name="flame" size={14} color={palette.coral} />
-                <Text style={[styles.streakCount, { color: palette.textPrimary }]}>
-                  {readEventsCount}
-                </Text>
+          {/* Top Editorial Brand Masthead + Read Streak Pill + Profile/Settings */}
+          <View style={[styles.brandMasthead, { borderBottomColor: palette.border }]}>
+            <View style={styles.topHeader}>
+              <View style={styles.brandIdentityRow}>
+                <BrandLotusMark size={36} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.brandNameLine}>
+                    <Text
+                      style={[
+                        styles.brandTitle,
+                        {
+                          color: palette.textPrimary,
+                          fontFamily: serifTitleFont,
+                          fontSize: appLanguage === 'en' ? 18 : 22,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {strings.appName}
+                    </Text>
+                    <Text style={[styles.brandDateMeta, { color: palette.accent }]} numberOfLines={1}>
+                      {dateLabel}
+                    </Text>
+                  </View>
+                  <Text style={[styles.brandSlogan, { color: palette.textSecondary }]} numberOfLines={1}>
+                    {strings.brandSlogan}
+                  </Text>
+                </View>
               </View>
 
-              <Pressable
-                onPress={() => router.push('/my')}
-                accessibilityRole="button"
-                accessibilityLabel={strings.tabs.my}
-                style={[styles.profileBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-              >
-                <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
-              </Pressable>
+              <View style={styles.headerActions}>
+                <View
+                  accessibilityLabel={`${strings.today.streakLabel} ${readEventsCount}`}
+                  style={[
+                    styles.streakPill,
+                    getLiquidGlassButtonStyle('secondary', palette.mode),
+                  ]}
+                >
+                  <Ionicons name="flame" size={14} color={palette.accent} />
+                  <Text style={[styles.streakCount, { color: palette.textPrimary }]}>
+                    {readEventsCount}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => router.push('/my')}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tabs.my}
+                  style={[styles.profileBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+                >
+                  <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -329,7 +355,7 @@ export default function TodayScreen() {
               { borderBottomColor: palette.border },
             ]}
           >
-            <View style={[styles.savedIconBox, { backgroundColor: isDark ? 'rgba(223,109,92,0.16)' : 'rgba(201,91,75,0.12)' }]}>
+            <View style={[styles.savedIconBox, { backgroundColor: isDark ? 'rgba(127,160,132,0.18)' : 'rgba(86,114,91,0.12)' }]}>
               <Ionicons name="bookmark" size={18} color={palette.coral} />
             </View>
             <View style={{ flex: 1 }}>
@@ -412,16 +438,45 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     gap: 2,
   },
+  brandMasthead: {
+    paddingTop: 4,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
+    gap: 8,
   },
-  dateTitle: {
-    fontSize: 32,
-    fontWeight: '400',
-    letterSpacing: -0.5,
+  brandIdentityRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minWidth: 0,
+  },
+  brandNameLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    flexWrap: 'nowrap',
+  },
+  brandTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    flexShrink: 1,
+  },
+  brandDateMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+  brandSlogan: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 2,
   },
   headerActions: {
     flexDirection: 'row',

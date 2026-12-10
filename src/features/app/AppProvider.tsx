@@ -261,7 +261,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.documentElement.lang = appLanguage;
-      document.title = appLanguage === 'en' ? 'Dharma Scroll · Sacred Texts' : '마음스크롤 · Dharma Scroll';
+      document.title =
+        appLanguage === 'en'
+          ? 'Mindful Merit · Buddhist Meditation & Bulgyodaejeon'
+          : '마음공덕 · 불교 명상과 힐링';
     }
   }, [appLanguage]);
 

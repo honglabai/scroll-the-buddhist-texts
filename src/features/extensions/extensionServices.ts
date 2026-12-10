@@ -30,8 +30,8 @@ export function filterModeratedComments(
 }
 
 export const SUBSCRIPTION_PLANS_HYPOTHESIS = [
-  { id: 'plus-monthly', label: '월간 마음스크롤 Plus (가설)', priceKrw: 4900, period: '월' },
-  { id: 'plus-yearly', label: '연간 마음스크롤 Plus (가설)', priceKrw: 39000, period: '년' },
+  { id: 'plus-monthly', label: '월간 마음공덕 Plus (가설)', priceKrw: 4900, period: '월' },
+  { id: 'plus-yearly', label: '연간 마음공덕 Plus (가설)', priceKrw: 39000, period: '년' },
 ] as const;
 
 export function getExtensionAvailability() {

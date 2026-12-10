@@ -1,36 +1,36 @@
 {
   "id": "/",
-  "name": "마음스크롤 · Dharma Scroll",
-  "short_name": "마음스크롤",
-  "description": "광고와 로그인 없이 한 구절씩 읽고 사유하는 불교 경전 앱 · Ad-free bilingual Buddhist scripture scroll app",
+  "name": "마음공덕 – 불교 명상과 힐링 · Mindful Merit",
+  "short_name": "마음공덕",
+  "description": "마음을 비우고, 공덕을 채우다 · 하루 한 말씀, 하루 한 공덕. 만해 한용운의 『불교대전』 명상과 사유 앱 · Cultivate peace. Cultivate goodness.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFFFFF",
-  "theme_color": "#F5F2EB",
+  "background_color": "#334938",
+  "theme_color": "#F7F5EE",
   "lang": "ko",
   "icons": [
     {
-      "src": "/icon-192.png?v=5",
+      "src": "/icon-192.png?v=6",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png?v=5",
+      "src": "/icon-512.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-192.png?v=5",
+      "src": "/icon-192.png?v=6",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icon-512.png?v=5",
+      "src": "/icon-512.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

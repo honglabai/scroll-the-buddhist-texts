@@ -20,36 +20,36 @@ export interface ThemePalette {
 
 export const LIGHT_PALETTE: ThemePalette = {
   mode: 'light',
-  background: '#F5F2EB',
-  card: '#FFFFFF',
-  surfaceElevated: '#FFFFFF',
-  primary: '#2B4237',
-  coral: '#C95B4B',
-  secondary: '#8C877E',
-  accent: '#B68E52',
-  textPrimary: '#1F1D1A',
-  textSecondary: '#736E66',
+  background: '#F7F5EE',
+  card: '#FCFBF7',
+  surfaceElevated: '#FCFBF7',
+  primary: '#3D5642',
+  coral: '#56725B',
+  secondary: '#7F867D',
+  accent: '#C4A462',
+  textPrimary: '#1D241E',
+  textSecondary: '#626B62',
   textOnPrimary: '#FFFFFF',
-  border: '#E8E2D5',
-  danger: '#B84435',
-  highlightBg: '#F6E8D9',
+  border: '#E4E1D5',
+  danger: '#B65246',
+  highlightBg: '#ECEFE7',
 };
 
 export const DARK_PALETTE: ThemePalette = {
   mode: 'dark',
-  background: '#141715',
-  card: '#1E2320',
-  surfaceElevated: '#272D29',
-  primary: '#91A89A',
-  coral: '#DF6D5C',
-  secondary: '#7B827C',
-  accent: '#CFA96D',
-  textPrimary: '#F4F0E8',
-  textSecondary: '#A4A79E',
-  textOnPrimary: '#141715',
-  border: '#2D3430',
-  danger: '#E37463',
-  highlightBg: '#3B2B26',
+  background: '#131814',
+  card: '#1B231D',
+  surfaceElevated: '#222C24',
+  primary: '#9CB69F',
+  coral: '#7FA084',
+  secondary: '#7B887D',
+  accent: '#D6B877',
+  textPrimary: '#F5F3EB',
+  textSecondary: '#A3AEA4',
+  textOnPrimary: '#131814',
+  border: '#2C382E',
+  danger: '#E07A6E',
+  highlightBg: '#253227',
 };
 
 export const FONT_SCALE_MAP: Record<FontScaleLevel, number> = {
@@ -73,20 +73,20 @@ export function getLiquidGlassButtonStyle(
     const base: ViewStyle = {
       borderRadius: LIQUID_RADIUS,
       borderWidth: 1,
-      borderColor: mode === 'dark' ? 'rgba(255, 200, 188, 0.42)' : 'rgba(255, 255, 255, 0.58)',
-      backgroundColor: mode === 'dark' ? 'rgba(223, 109, 92, 0.86)' : 'rgba(201, 91, 75, 0.88)',
+      borderColor: mode === 'dark' ? 'rgba(214, 184, 119, 0.44)' : 'rgba(255, 252, 244, 0.56)',
+      backgroundColor: mode === 'dark' ? 'rgba(110, 144, 116, 0.86)' : 'rgba(86, 114, 91, 0.90)',
     };
     if (Platform.OS === 'web') {
       return {
         ...base,
         backgroundImage:
           mode === 'dark'
-            ? 'linear-gradient(180deg, rgba(235, 130, 114, 0.88) 0%, rgba(196, 86, 70, 0.94) 100%)'
-            : 'linear-gradient(180deg, rgba(217, 113, 98, 0.88) 0%, rgba(186, 77, 62, 0.94) 100%)',
-        backdropFilter: 'blur(14px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(14px) saturate(160%)',
+            ? 'linear-gradient(180deg, rgba(128, 162, 134, 0.88) 0%, rgba(84, 114, 90, 0.94) 100%)'
+            : 'linear-gradient(180deg, rgba(104, 136, 110, 0.90) 0%, rgba(71, 98, 76, 0.95) 100%)',
+        backdropFilter: 'blur(14px) saturate(155%)',
+        WebkitBackdropFilter: 'blur(14px) saturate(155%)',
         boxShadow:
-          'inset 0 1px 1px rgba(255,255,255,0.62), inset 0 -1px 2px rgba(90,20,10,0.18), 0 2px 8px rgba(180,70,55,0.22)',
+          'inset 0 1px 1px rgba(248,243,228,0.58), inset 0 -1px 2px rgba(28,46,32,0.22), 0 2px 8px rgba(56,82,61,0.24)',
       } as unknown as ViewStyle;
     }
     return base;

@@ -1,29 +1,29 @@
 {
   "expo": {
-    "name": "마음스크롤 · Dharma Scroll",
+    "name": "마음공덕 – 불교 명상과 힐링",
     "slug": "scroll-the-buddhist-texts",
-    "scheme": "dharmascroll",
+    "scheme": "maeumgongdeok",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.honglabai.dharmascroll"
+      "bundleIdentifier": "com.honglabai.maeumgongdeok"
     },
     "androidStatusBar": {
       "translucent": true,
       "barStyle": "dark-content"
     },
     "androidNavigationBar": {
-      "backgroundColor": "#F5F2EB",
+      "backgroundColor": "#F7F5EE",
       "barStyle": "dark-content"
     },
     "android": {
-      "package": "com.honglabai.dharmascroll",
+      "package": "com.honglabai.maeumgongdeok",
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#334938",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

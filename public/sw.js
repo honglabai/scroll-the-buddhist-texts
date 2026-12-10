@@ -1,10 +1,10 @@
-const CACHE_NAME = 'dharma-scroll-shell-v5';
+const CACHE_NAME = 'maeumgongdeok-shell-v6';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/icon-192.png?v=5',
-  '/icon-512.png?v=5',
-  '/apple-touch-icon.png?v=5',
+  '/icon-192.png?v=6',
+  '/icon-512.png?v=6',
+  '/apple-touch-icon.png?v=6',
 ];
 
 self.addEventListener('install', (event) => {

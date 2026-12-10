@@ -272,7 +272,7 @@ export function resolvePageArtwork(
   if (overrideId && ARTWORK_PRESETS[overrideId]) {
     return ARTWORK_PRESETS[overrideId];
   }
-  if ((pageKey === 'today' || pageKey === 'scroll') && workId && WORK_ARTWORK_MAP[workId]) {
+  if (pageKey === 'scroll' && workId && WORK_ARTWORK_MAP[workId]) {
     return ARTWORK_PRESETS[WORK_ARTWORK_MAP[workId]];
   }
   return ARTWORK_PRESETS[DEFAULT_PAGE_ARTWORK[pageKey]];

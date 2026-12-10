@@ -30,7 +30,7 @@ const pwaStyleAndSw = `
         width: 100%;
         height: 100dvh;
         min-height: -webkit-fill-available;
-        background-color: #F5F2EB;
+        background-color: #F7F5EE;
         overscroll-behavior-y: none;
         overflow: hidden;
         margin: 0;
@@ -48,11 +48,11 @@ const pwaHeadTags = `
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-touch-fullscreen" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Dharma Scroll" />
+    <meta name="apple-mobile-web-app-title" content="마음공덕" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#F5F2EB" />
+    <meta name="theme-color" content="#F7F5EE" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6" />
     ${pwaStyleAndSw}
 `;
 

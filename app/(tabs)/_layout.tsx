@@ -53,8 +53,8 @@ export default function TabLayout() {
                 paddingTop: 6,
               }
             : {
-                backgroundColor: isDark ? '#191D1A' : '#FAF8F4',
-                borderTopColor: isDark ? '#272D29' : '#EAE4D9',
+                backgroundColor: isDark ? '#161C17' : '#F7F5EE',
+                borderTopColor: isDark ? '#273129' : '#E4E1D5',
                 height: 68,
                 paddingBottom: 8,
                 paddingTop: 6,

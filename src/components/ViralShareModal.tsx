@@ -261,7 +261,7 @@ async function renderQuoteCardPngWeb(params: {
     ctx.fillText(params.attribution, 110, canvas.height - 140);
   }
 
-  const fileName = `dharma-scroll-${params.sourceRef.replace(/\s+/g, '-')}.png`;
+  const fileName = `maeumgongdeok-${params.sourceRef.replace(/\s+/g, '-')}.png`;
   const dataUrl = canvas.toDataURL('image/png');
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return null;
@@ -305,7 +305,7 @@ export function ViralShareModal({
   const rawBody = item.segmentText.paraphrase ?? item.segmentText.text;
   const cardBody = allowText ? rawBody : strings.viralModal.restrictedBody;
   const attribution = `${edLabel} · ${translator}`;
-  const brandHeading = appLanguage === 'en' ? 'Dharma Scroll' : '마음스크롤 · Dharma Scroll';
+  const brandHeading = appLanguage === 'en' ? 'Mindful Merit' : '마음공덕 · Mindful Merit';
   const topicLabel = getLocalizedTopicLabel(item.segment.topics[0] ?? '수행', appLanguage);
   const workArtSource = resolveSegmentCardTheme(item.segment, item.work.id).image;
 
