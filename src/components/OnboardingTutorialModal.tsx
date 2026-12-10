@@ -173,6 +173,37 @@ export function OnboardingTutorialModal() {
                   {currentSlide.desc}
                 </Text>
 
+                {/* Visual 6-Button Strip matching exact Scroll Right-Rail Order */}
+                <View style={[styles.railPreviewStrip, { borderTopColor: palette.border }]}>
+                  {(
+                    [
+                      { icon: 'share-social-outline', label: strings.shortCard.share },
+                      { icon: 'musical-notes', label: strings.shortCard.bgmOn },
+                      { icon: 'volume-medium-outline', label: strings.shortCard.listen },
+                      { icon: 'heart-outline', label: strings.shortCard.like },
+                      { icon: 'bookmark-outline', label: strings.shortCard.note },
+                      { icon: 'book-outline', label: strings.shortCard.study },
+                    ] as { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }[]
+                  ).map((btn) => (
+                    <View key={btn.label} style={styles.railPreviewItem}>
+                      <View
+                        style={[
+                          styles.railPreviewIcon,
+                          getLiquidGlassButtonStyle('secondary', palette.mode),
+                        ]}
+                      >
+                        <Ionicons name={btn.icon} size={15} color={palette.coral} />
+                      </View>
+                      <Text
+                        style={[styles.railPreviewLabel, { color: palette.textPrimary }]}
+                        numberOfLines={1}
+                      >
+                        {btn.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
                 <View style={styles.itemsList}>
                   {currentSlide.items.map((item, idx) => (
                     <View
@@ -195,7 +226,7 @@ export function OnboardingTutorialModal() {
                       >
                         <Ionicons
                           name={item.icon as React.ComponentProps<typeof Ionicons>['name']}
-                          size={18}
+                          size={16}
                           color={palette.coral}
                         />
                       </View>
@@ -384,31 +415,55 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   itemsList: {
-    marginTop: 4,
+    marginTop: 2,
   },
-  guideRow: {
+  railPreviewStrip: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 12,
+    justifyContent: 'space-between',
+    gap: 4,
+    paddingTop: 12,
+    paddingBottom: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  guideIconWrap: {
+  railPreviewItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  railPreviewIcon: {
     width: 34,
     height: 34,
     borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
+  },
+  railPreviewLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  guideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  guideIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: LIQUID_RADIUS,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   guideLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
   },
   guideDetail: {
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 2,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 1,
   },
   dotsRow: {
     flexDirection: 'row',
