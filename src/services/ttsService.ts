@@ -23,31 +23,31 @@ export interface TtsToneProfile {
 export const TTS_TONE_PROFILES: Record<TtsTonePreset, TtsToneProfile> = {
   'deep-monk': {
     preset: 'deep-monk',
-    studioRateMultiplier: 0.85,
+    studioRateMultiplier: 0.98,
     fallbackRateMultiplier: 0.72,
     fallbackPitch: 0.52,
-    bassGainDb: 5.0,
-    trebleGainDb: -3.5,
+    bassGainDb: 0.8,
+    trebleGainDb: 0,
     commaPauseMs: 380,
     sentencePauseMs: 680,
   },
   'warm-baritone': {
     preset: 'warm-baritone',
-    studioRateMultiplier: 0.91,
+    studioRateMultiplier: 1.02,
     fallbackRateMultiplier: 0.8,
     fallbackPitch: 0.64,
-    bassGainDb: 3.0,
-    trebleGainDb: -2.0,
+    bassGainDb: 0.4,
+    trebleGainDb: 0,
     commaPauseMs: 280,
     sentencePauseMs: 520,
   },
   'calm-natural': {
     preset: 'calm-natural',
-    studioRateMultiplier: 0.96,
+    studioRateMultiplier: 1.06,
     fallbackRateMultiplier: 0.88,
     fallbackPitch: 0.76,
-    bassGainDb: 1.0,
-    trebleGainDb: -0.5,
+    bassGainDb: 0,
+    trebleGainDb: 0,
     commaPauseMs: 200,
     sentencePauseMs: 380,
   },
@@ -162,10 +162,13 @@ function stopStudioAudio(): void {
 }
 
 function attachWarmBaritoneEq(audio: HTMLAudioElement, profile: TtsToneProfile): void {
+  // Pre-mastered studio MP3s (e.g. Chirp3-HD Iapetus monk-3) already carry clear studio EQ.
+  // Only attach Web Audio filters when significant gain adjustment is configured, avoiding
+  // unnecessary re-processing and mobile Safari MediaElementSource quirks.
   if (
     Platform.OS !== 'web' ||
     typeof window === 'undefined' ||
-    (profile.bassGainDb === 0 && profile.trebleGainDb === 0)
+    (Math.abs(profile.bassGainDb) < 1.2 && Math.abs(profile.trebleGainDb) < 0.5)
   ) {
     return;
   }
@@ -263,7 +266,10 @@ async function tryPlayStudioAudio(params: {
     }
 
     audio.crossOrigin = 'anonymous';
-    audio.playbackRate = Math.min(1.3, Math.max(0.7, params.rate * profile.studioRateMultiplier));
+    // Pre-mastered studio MP3s are already recorded at the chosen calm monk cadence (e.g. 0.67x).
+    // Normalize user rate relative to the 0.85 default so default playback stays at true mastered ~1.0x.
+    const normalizedRate = (params.rate / 0.85) * profile.studioRateMultiplier;
+    audio.playbackRate = Math.min(1.3, Math.max(0.8, Number(normalizedRate.toFixed(3))));
     attachWarmBaritoneEq(audio, profile);
 
     if (params.bgmDucking !== false) {

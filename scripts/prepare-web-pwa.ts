@@ -10,9 +10,17 @@ if (!fs.existsSync(distDir) || !fs.existsSync(indexPath)) {
   throw new Error('dist/index.html not found. Run expo export --platform web first.');
 }
 
-// 1. Copy public/ PWA assets (including subdirectories like audio/) to dist/
+// 1. Copy public/ PWA assets (including subdirectories like audio/) to dist/, excluding temporary audition samples
 if (fs.existsSync(publicDir)) {
-  fs.cpSync(publicDir, distDir, { recursive: true, force: true });
+  fs.cpSync(publicDir, distDir, {
+    recursive: true,
+    force: true,
+    filter: (src) => !src.includes(`${path.sep}tts${path.sep}samples`),
+  });
+}
+const distSamplesDir = path.join(distDir, 'audio', 'tts', 'samples');
+if (fs.existsSync(distSamplesDir)) {
+  fs.rmSync(distSamplesDir, { recursive: true, force: true });
 }
 
 // 2. Enhance all exported dist/*.html files for standalone full-screen mobile & desktop PWA launch
