@@ -34,6 +34,9 @@ yarn-error.*
 .env
 .env*.local
 
+# temporary TTS audition samples
+public/audio/tts/samples/
+
 # Vercel
 .vercel/
 

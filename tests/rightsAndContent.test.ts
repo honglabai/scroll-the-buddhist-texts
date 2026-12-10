@@ -10,10 +10,10 @@ describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
     expect(res.errors).toEqual([]);
     expect(res.blockedEditionIds).toEqual([]);
     expect(OPEN_CONTENT_PACK.works).toHaveLength(1);
-    expect(OPEN_CONTENT_PACK.segments).toHaveLength(960);
+    expect(OPEN_CONTENT_PACK.segments).toHaveLength(1000);
 
     const bdWork = OPEN_CONTENT_PACK.works.find((w) => w.id === 'work-bulgyodaejeon');
-    expect(bdWork?.totalSegments).toBe(960);
+    expect(bdWork?.totalSegments).toBe(1000);
 
     const bdSections = OPEN_CONTENT_PACK.sections.filter((s) => s.workId === 'work-bulgyodaejeon');
     expect(bdSections).toHaveLength(9);
@@ -32,8 +32,8 @@ describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
     const bdEnTexts = OPEN_CONTENT_PACK.segmentTexts.filter(
       (t) => t.editionId === 'ed-bulgyodaejeon-en',
     );
-    expect(bdKoTexts).toHaveLength(960);
-    expect(bdEnTexts).toHaveLength(960);
+    expect(bdKoTexts).toHaveLength(1000);
+    expect(bdEnTexts).toHaveLength(1000);
     for (const item of bdKoTexts) {
       expect(item.text.trim().length).toBeGreaterThan(0);
       expect(item.paraphrase?.trim().length).toBeGreaterThan(0);
@@ -41,7 +41,7 @@ describe('Stage 0 & 3: Rights Manifest & Content Build Gate', () => {
       expect(item.paraphrase ?? '').not.toMatch(/\.\.\.|…/);
     }
     const bdSegments = OPEN_CONTENT_PACK.segments.filter((s) => s.workId === 'work-bulgyodaejeon');
-    expect(bdSegments).toHaveLength(960);
+    expect(bdSegments).toHaveLength(1000);
     for (const seg of bdSegments) {
       expect((seg.sourceRefEn ?? '').length).toBeGreaterThan(0);
       expect(seg.sourceRefEn ?? '').not.toMatch(/[\uAC00-\uD7A3]/);

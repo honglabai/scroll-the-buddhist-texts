@@ -112,5 +112,15 @@ describe('TTS Deep Baritone Voice Engine & BGM Ducking', () => {
     const eqOnly = buildFfmpegMasteringFilters({ pitchSemitones: 0 });
     expect(eqOnly.some((f) => f.startsWith('asetrate='))).toBe(false);
     expect(eqOnly).toContain('equalizer=f=130:t=q:w=1.0:g=3.5');
+
+    const velvet = buildFfmpegMasteringFilters({ pitchSemitones: -2.8, softness: 'velvet' });
+    expect(velvet.some((f) => f.startsWith('highshelf='))).toBe(true);
+    expect(velvet.some((f) => f.startsWith('acompressor='))).toBe(true);
+    expect(velvet).toContain('lowpass=f=6800');
+
+    const clear = buildFfmpegMasteringFilters({ pitchSemitones: -0.4, softness: 'clear' });
+    expect(clear.some((f) => f.includes('f=850'))).toBe(true);
+    expect(clear.some((f) => f.includes('f=3000'))).toBe(true);
+    expect(clear.some((f) => f.startsWith('lowpass='))).toBe(false);
   });
 });

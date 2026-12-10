@@ -5,9 +5,13 @@ import path from 'node:path';
 import {
   buildFfmpegMasteringFilters,
   buildGcpTtsRequestBody,
+  CHARON_MASTERING_PRESETS,
+  CHIRP3_MONK_AUDITION_VOICES,
   GCP_TTS_DEFAULT_VOICE,
   GCP_TTS_NEURAL2_VOICE,
   isChirp3HdVoice,
+  type CharonPresetId,
+  type MasteringSoftness,
 } from '../src/services/gcpTtsConfig';
 import type { BulgyodaejeonCardRecord } from './import-bulgyodaejeon';
 
@@ -16,20 +20,28 @@ const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TTS_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
 interface CliOptions {
-  voice: string;
+  voice: string | null;
   sample: number | null;
   compare: boolean;
-  rate: number;
+  tuneCharon: boolean;
+  audition: boolean;
+  preset: CharonPresetId | null;
+  softness: MasteringSoftness | null;
+  rate: number | null;
   pitch: number;
   pitchSemitones: number | null;
   force: boolean;
 }
 
 function parseCliArgs(argv: string[]): CliOptions {
-  let voice = GCP_TTS_DEFAULT_VOICE;
+  let voice: string | null = null;
   let sample: number | null = null;
   let compare = false;
-  let rate = 0.78;
+  let tuneCharon = false;
+  let audition = false;
+  let preset: CharonPresetId | null = null;
+  let softness: MasteringSoftness | null = null;
+  let rate: number | null = null;
   let pitch = -5.5;
   let pitchSemitones: number | null = null;
   let force = false;
@@ -42,6 +54,16 @@ function parseCliArgs(argv: string[]): CliOptions {
       sample = Math.max(1, Number.parseInt(argv[++i], 10) || 3);
     } else if (arg === '--compare') {
       compare = true;
+    } else if (arg === '--tune-charon') {
+      tuneCharon = true;
+    } else if (arg === '--audition') {
+      audition = true;
+    } else if (arg === '--preset' && argv[i + 1]) {
+      const val = argv[++i] as CharonPresetId;
+      if (val in CHARON_MASTERING_PRESETS) preset = val;
+    } else if (arg === '--softness' && argv[i + 1]) {
+      const val = argv[++i] as MasteringSoftness;
+      if (val === 'standard' || val === 'clear' || val === 'warm' || val === 'velvet') softness = val;
     } else if (arg === '--rate' && argv[i + 1]) {
       const parsed = Number.parseFloat(argv[++i]);
       if (Number.isFinite(parsed)) rate = parsed;
@@ -56,7 +78,7 @@ function parseCliArgs(argv: string[]): CliOptions {
     }
   }
 
-  return { voice, sample, compare, rate, pitch, pitchSemitones, force };
+  return { voice, sample, compare, tuneCharon, audition, preset, softness, rate, pitch, pitchSemitones, force };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -123,7 +145,29 @@ interface AuthContext {
   quotaProject?: string;
 }
 
+function loadEnvLocalIfPresent(): void {
+  if (process.env.GOOGLE_CLOUD_TTS_API_KEY?.trim()) return;
+  const envPath = path.resolve(process.cwd(), '.env.local');
+  if (!fs.existsSync(envPath)) return;
+  const raw = fs.readFileSync(envPath, 'utf-8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && !process.env[key]) {
+      process.env[key] = val;
+    }
+  }
+}
+
 async function resolveAuth(): Promise<AuthContext> {
+  loadEnvLocalIfPresent();
   const apiKey = process.env.GOOGLE_CLOUD_TTS_API_KEY?.trim();
   if (apiKey) {
     return { apiKey };
@@ -195,13 +239,19 @@ async function synthesizeGcpWav(
   throw lastErr ?? new Error('Google Cloud TTS synthesis failed after retries');
 }
 
-function wavToMasteredMp3(wavBuf: Buffer, outMp3: string, pitchSemitones: number): void {
+function wavToMasteredMp3(
+  wavBuf: Buffer,
+  outMp3: string,
+  pitchSemitones: number,
+  softness: MasteringSoftness = 'standard'
+): void {
   const tmpWav = `${outMp3}.wav`;
   fs.writeFileSync(tmpWav, wavBuf);
 
   const filters = buildFfmpegMasteringFilters({
     sampleRateHertz: 24000,
     pitchSemitones,
+    softness,
   });
 
   execFileSync('ffmpeg', [
@@ -249,10 +299,60 @@ async function main() {
   const cardsPath = path.resolve(process.cwd(), 'assets/content/bulgyodaejeon-cards.json');
   const cards = JSON.parse(fs.readFileSync(cardsPath, 'utf-8')) as BulgyodaejeonCardRecord[];
 
+  if (opts.audition) {
+    const sampleDir = path.resolve(process.cwd(), 'public/audio/tts/samples/audition');
+    fs.mkdirSync(sampleDir, { recursive: true });
+    const count = opts.sample ?? 2;
+    const auditionRate = opts.rate ?? 0.78;
+    const auditionPitch = opts.pitchSemitones ?? -0.4;
+    const auditionSoftness: MasteringSoftness = opts.softness ?? 'clear';
+
+    for (const v of CHIRP3_MONK_AUDITION_VOICES) {
+      for (let i = 0; i < Math.min(count, cards.length); i++) {
+        const segId = `bd-${String(i + 1).padStart(2, '0')}`;
+        const outMp3 = path.join(sampleDir, `${segId}-${v.tag}.mp3`);
+        const wav = await synthesizeGcpWav(
+          auth,
+          cards[i].app_paraphrase.trim(),
+          v.voice,
+          auditionRate,
+          opts.pitch
+        );
+        wavToMasteredMp3(wav, outMp3, auditionPitch, auditionSoftness);
+        console.log(`Generated audition: public/audio/tts/samples/audition/${segId}-${v.tag}.mp3 (${v.descKo})`);
+      }
+    }
+    return;
+  }
+
+  if (opts.tuneCharon) {
+    const sampleDir = path.resolve(process.cwd(), 'public/audio/tts/samples');
+    fs.mkdirSync(sampleDir, { recursive: true });
+    const count = opts.sample ?? 3;
+    const presetList = Object.values(CHARON_MASTERING_PRESETS);
+    for (const p of presetList) {
+      for (let i = 0; i < Math.min(count, cards.length); i++) {
+        const segId = `bd-${String(i + 1).padStart(2, '0')}`;
+        const outMp3 = path.join(sampleDir, `${segId}-charon-${p.id}.mp3`);
+        const wav = await synthesizeGcpWav(
+          auth,
+          cards[i].app_paraphrase.trim(),
+          GCP_TTS_DEFAULT_VOICE,
+          p.speakingRate,
+          opts.pitch
+        );
+        wavToMasteredMp3(wav, outMp3, p.pitchSemitones, p.softness);
+        console.log(`Generated Charon preset sample: public/audio/tts/samples/${segId}-charon-${p.id}.mp3`);
+      }
+    }
+    return;
+  }
+
   if (opts.compare) {
     const sampleDir = path.resolve(process.cwd(), 'public/audio/tts/samples');
     fs.mkdirSync(sampleDir, { recursive: true });
     const count = opts.sample ?? 3;
+    const compareRate = opts.rate ?? 0.78;
     const candidates = [
       { voice: GCP_TTS_DEFAULT_VOICE, tag: 'chirp3-charon', pitchSemitones: opts.pitchSemitones ?? -1.6 },
       { voice: GCP_TTS_NEURAL2_VOICE, tag: 'neural2-c', pitchSemitones: 0 },
@@ -265,10 +365,10 @@ async function main() {
           auth,
           cards[i].app_paraphrase.trim(),
           c.voice,
-          opts.rate,
+          compareRate,
           opts.pitch
         );
-        wavToMasteredMp3(wav, outMp3, c.pitchSemitones);
+        wavToMasteredMp3(wav, outMp3, c.pitchSemitones, opts.softness ?? 'standard');
         console.log(`Generated sample: public/audio/tts/samples/${segId}-${c.tag}.mp3`);
       }
     }
@@ -278,14 +378,25 @@ async function main() {
   const outDir = path.resolve(process.cwd(), 'public/audio/tts');
   fs.mkdirSync(outDir, { recursive: true });
   const limit = opts.sample ? Math.min(opts.sample, cards.length) : cards.length;
+  const presetSpec = opts.preset ? CHARON_MASTERING_PRESETS[opts.preset] : null;
+  const effectiveVoice = opts.voice ?? presetSpec?.voice ?? GCP_TTS_DEFAULT_VOICE;
+  const effectiveRate = opts.rate ?? presetSpec?.speakingRate ?? 0.78;
+  const effectiveSoftness: MasteringSoftness = opts.softness ?? presetSpec?.softness ?? 'standard';
   const effectivePitchSemitones =
-    opts.pitchSemitones !== null ? opts.pitchSemitones : isChirp3HdVoice(opts.voice) ? -1.6 : 0;
+    opts.pitchSemitones !== null
+      ? opts.pitchSemitones
+      : presetSpec
+        ? presetSpec.pitchSemitones
+        : isChirp3HdVoice(effectiveVoice)
+          ? -1.6
+          : 0;
 
   console.log(
     `Synthesizing ${limit}/${cards.length} Bulgyodaejeon clips via Google Cloud TTS ` +
-      `(voice=${opts.voice}, rate=${opts.rate}, nativePitch=${isChirp3HdVoice(opts.voice) ? 'n/a' : opts.pitch}, ffmpegShift=${effectivePitchSemitones}st)...`
+      `(voice=${effectiveVoice}, preset=${opts.preset ?? 'custom'}, rate=${effectiveRate}, softness=${effectiveSoftness}, nativePitch=${isChirp3HdVoice(effectiveVoice) ? 'n/a' : opts.pitch}, ffmpegShift=${effectivePitchSemitones}st)...`
   );
 
+  let generatedCount = 0;
   for (let i = 0; i < limit; i++) {
     const segId = `bd-${String(i + 1).padStart(2, '0')}`;
     const outMp3 = path.join(outDir, `${segId}.mp3`);
@@ -295,15 +406,20 @@ async function main() {
     const wav = await synthesizeGcpWav(
       auth,
       cards[i].app_paraphrase.trim(),
-      opts.voice,
-      opts.rate,
+      effectiveVoice,
+      effectiveRate,
       opts.pitch
     );
-    wavToMasteredMp3(wav, outMp3, effectivePitchSemitones);
+    wavToMasteredMp3(wav, outMp3, effectivePitchSemitones, effectiveSoftness);
+    generatedCount++;
     console.log(`[${i + 1}/${limit}] Generated ${segId}.mp3`);
+    if (generatedCount % 50 === 0) {
+      const checkpointTotal = writeManifest(outDir, effectiveVoice, effectivePitchSemitones);
+      console.log(`Checkpoint: updated public/audio/tts/manifest.json (${checkpointTotal} files).`);
+    }
   }
 
-  const totalManifest = writeManifest(outDir, opts.voice, effectivePitchSemitones);
+  const totalManifest = writeManifest(outDir, effectiveVoice, effectivePitchSemitones);
   console.log(`Updated public/audio/tts/manifest.json (${totalManifest} files).`);
 }
 
