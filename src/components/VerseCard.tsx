@@ -110,15 +110,24 @@ export function VerseCard({
   const fullTranslationText = item.segmentText?.text ?? strings.card.missingEditionText;
   const primaryQuoteText = item.segmentText?.paraphrase || fullTranslationText;
 
-  const displayFontSize =
-    primaryQuoteText.length <= 42
+  const displayFontSize = immersive
+    ? primaryQuoteText.length <= 42
+      ? Math.min(36, baseFontSize + 10)
+      : primaryQuoteText.length <= 95
+        ? Math.min(31, baseFontSize + 6)
+        : primaryQuoteText.length <= 150
+          ? Math.max(21, Math.min(26, baseFontSize + 2))
+          : Math.max(18, Math.min(22, baseFontSize - 1))
+    : primaryQuoteText.length <= 42
       ? Math.min(27, baseFontSize + 2)
       : primaryQuoteText.length <= 95
         ? Math.min(23, baseFontSize - 1)
         : primaryQuoteText.length <= 150
           ? Math.max(15, Math.min(18, baseFontSize - 4))
           : 14;
-  const displayLineHeight = Math.round(displayFontSize * Math.min(1.5, Math.max(1.36, lineHeightMultiplier)));
+  const displayLineHeight = Math.round(
+    displayFontSize * Math.min(immersive ? 1.46 : 1.5, Math.max(1.36, lineHeightMultiplier))
+  );
 
   const ttsAllowed = canReadWithTTS(item.rights);
   const workTitle = getLocalizedWorkTitle(item.work, appLanguage);
@@ -163,10 +172,10 @@ export function VerseCard({
           styles.contentStage,
           immersive
             ? {
-                paddingLeft: 24,
-                paddingRight: 24,
-                paddingTop: topInset + 24,
-                paddingBottom: 24,
+                paddingLeft: 20,
+                paddingRight: 20,
+                paddingTop: topInset + 16,
+                paddingBottom: 20,
               }
             : {
                 paddingLeft: 56,
@@ -183,13 +192,14 @@ export function VerseCard({
               styles.topicPill,
               getLiquidGlassButtonStyle('darkGlass', 'dark'),
               { borderRadius: 999 },
+              immersive && { paddingHorizontal: 18, paddingVertical: 6, marginBottom: 20 },
             ]}
           >
             <Text
               style={[
                 styles.topicCaption,
                 OUTLINED_WHITE_TEXT_STYLE,
-                { fontFamily },
+                { fontFamily, fontSize: immersive ? 15 : 13 },
               ]}
               numberOfLines={1}
             >
@@ -197,10 +207,12 @@ export function VerseCard({
             </Text>
           </View>
 
-          {/* Centered Hero Scripture Passage / Teaching — Full text without '...' truncation */}
+          {/* Centered Hero Scripture Passage / Teaching — Generous vertical space in Meditation */}
           <ScrollView
             style={{
-              maxHeight: Math.max(200, cardHeight - topHeaderClearance - bottomInset - 190),
+              maxHeight: immersive
+                ? Math.max(320, cardHeight - topInset - 140)
+                : Math.max(220, cardHeight - topHeaderClearance - bottomInset - 140),
               width: '100%',
             }}
             contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
@@ -234,7 +246,12 @@ export function VerseCard({
           {/* Source Reference & Page Attribution */}
           <Text
             {...KEEP_ALL_TEXT_PROPS}
-            style={[styles.sourceCitation, KEEP_ALL_TEXT_STYLE, OUTLINED_WHITE_TEXT_STYLE]}
+            style={[
+              styles.sourceCitation,
+              KEEP_ALL_TEXT_STYLE,
+              OUTLINED_WHITE_TEXT_STYLE,
+              immersive && { fontSize: 15, marginTop: 10 },
+            ]}
           >
             {sourceRef}
           </Text>
