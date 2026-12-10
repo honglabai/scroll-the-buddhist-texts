@@ -552,55 +552,66 @@ export default function ScrollReaderScreen() {
         {autoScrollRunning && !meditationImmersive && (
           <View
             style={[
-              styles.autoScrollPill,
-              getLiquidGlassButtonStyle('darkGlass', 'dark'),
-              {
-                top: Math.max(insets.top, 10) + 84,
-                borderColor: 'rgba(152, 232, 185, 0.5)',
-              },
+              styles.meditationSubBar,
+              { top: Math.max(insets.top, 8) + 42 },
             ]}
           >
-            <Ionicons name="flower" size={15} color="#98E8B9" />
-            <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
-              {strings.autoScroll.runningBadge}
-              {autoCfg.durationMinutes > 0
-                ? (() => {
-                    const displaySec = remainingSec ?? autoCfg.durationMinutes * 60;
-                    return ` · ${String(Math.floor(displaySec / 60)).padStart(2, '0')}:${String(displaySec % 60).padStart(2, '0')}`;
-                  })()
-                : ' · ∞'}
-            </Text>
-            <Pressable
-              onPress={() => setMeditationHudVisible(false)}
-              accessibilityRole="button"
-              accessibilityLabel={strings.autoScroll.hideControlsBtn}
-              hitSlop={8}
-              style={styles.zenReenterChip}
+            <View
+              style={[
+                styles.meditationStatusBtn,
+                getLiquidGlassButtonStyle('darkGlass', 'dark'),
+                { borderColor: 'rgba(152, 232, 185, 0.5)' },
+              ]}
             >
-              <Ionicons name="eye-off-outline" size={12} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-                {strings.autoScroll.hideControlsBtn}
+              <Ionicons name="flower" size={14} color="#98E8B9" />
+              <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
+                {strings.autoScroll.runningBadge}
+                {autoCfg.durationMinutes > 0
+                  ? (() => {
+                      const displaySec = remainingSec ?? autoCfg.durationMinutes * 60;
+                      return ` · ${String(Math.floor(displaySec / 60)).padStart(2, '0')}:${String(displaySec % 60).padStart(2, '0')}`;
+                    })()
+                  : ' · ∞'}
               </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setAutoScrollSetupOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={strings.autoScroll.modalTitle}
-              hitSlop={8}
-            >
-              <Ionicons name="settings-outline" size={15} color="#FFFFFF" />
-            </Pressable>
-            <Pressable
-              onPress={stopAutoScroll}
-              accessibilityRole="button"
-              accessibilityLabel={strings.autoScroll.stopBtn}
-              hitSlop={8}
-              style={styles.autoStopChip}
-            >
-              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-                {strings.autoScroll.stopBtn}
-              </Text>
-            </Pressable>
+            </View>
+
+            <View style={styles.meditationActionGroup}>
+              <Pressable
+                onPress={() => setMeditationHudVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel={strings.autoScroll.hideControlsBtn}
+                style={[styles.meditationActionBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+              >
+                <Ionicons name="eye-off-outline" size={14} color="#FFFFFF" />
+                <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
+                  {strings.autoScroll.hideControlsBtn}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setAutoScrollSetupOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={strings.autoScroll.modalTitle}
+                style={[styles.circleIconBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+              >
+                <Ionicons name="settings-outline" size={17} color="#FFFFFF" />
+              </Pressable>
+
+              <Pressable
+                onPress={stopAutoScroll}
+                accessibilityRole="button"
+                accessibilityLabel={strings.autoScroll.stopBtn}
+                style={[
+                  styles.meditationActionBtn,
+                  getLiquidGlassButtonStyle('darkGlass', 'dark'),
+                  styles.meditationStopBtn,
+                ]}
+              >
+                <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
+                  {strings.autoScroll.stopBtn}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         )}
 
@@ -1128,31 +1139,44 @@ const styles = StyleSheet.create({
     borderRadius: LIQUID_RADIUS,
     gap: 8,
   },
-  autoScrollPill: {
+  meditationSubBar: {
     position: 'absolute',
-    alignSelf: 'center',
-    zIndex: 24,
+    left: 0,
+    right: 0,
+    zIndex: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: LIQUID_RADIUS,
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
     gap: 6,
   },
-  autoStopChip: {
-    backgroundColor: 'rgba(224, 92, 74, 0.88)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  zenReenterChip: {
+  meditationStatusBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 6,
+    gap: 5,
+    paddingHorizontal: 9,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
+    flexShrink: 1,
+  },
+  meditationActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  meditationActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
+  },
+  meditationStopBtn: {
+    backgroundColor: 'rgba(196, 62, 50, 0.78)',
+    borderColor: 'rgba(255, 170, 160, 0.55)',
   },
   immersiveTapOverlay: {
     position: 'absolute',

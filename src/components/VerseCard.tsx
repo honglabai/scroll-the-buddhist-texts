@@ -177,13 +177,25 @@ export function VerseCard({
         ]}
       >
         <View style={styles.centeredPassage}>
-          {/* Topic Subtitle */}
-          <Text
-            style={[styles.topicCaption, OUTLINED_WHITE_TEXT_STYLE]}
-            numberOfLines={1}
+          {/* Topic Subtitle in Centered Oval Pill matching Passage Font, lifted 1 line above */}
+          <View
+            style={[
+              styles.topicPill,
+              getLiquidGlassButtonStyle('darkGlass', 'dark'),
+              { borderRadius: 999 },
+            ]}
           >
-            {topicLabel}
-          </Text>
+            <Text
+              style={[
+                styles.topicCaption,
+                OUTLINED_WHITE_TEXT_STYLE,
+                { fontFamily },
+              ]}
+              numberOfLines={1}
+            >
+              {topicLabel}
+            </Text>
+          </View>
 
           {/* Centered Hero Scripture Passage / Teaching — Full text without '...' truncation */}
           <ScrollView
@@ -494,6 +506,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+  },
+  topicPill: {
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 18,
   },
   topicCaption: {
     fontSize: 13,
