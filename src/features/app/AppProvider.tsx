@@ -121,6 +121,7 @@ interface AppContextValue {
   previewTtsVoice: (toneOverride?: TtsTonePreset) => Promise<string | undefined>;
 
   autoScrollRunning: boolean;
+  meditationSessionSeq: number;
   autoScrollSetupOpen: boolean;
   meditationHudVisible: boolean;
   meditationImmersive: boolean;
@@ -178,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [readEventsCount, setReadEventsCount] = useState(0);
   const [ttsActiveSegmentId, setTtsActiveSegmentId] = useState<string | null>(null);
   const [autoScrollRunning, setAutoScrollRunning] = useState(false);
+  const [meditationSessionSeq, setMeditationSessionSeq] = useState(0);
   const [autoScrollSetupOpen, setAutoScrollSetupOpen] = useState(false);
   const [meditationHudVisible, setMeditationHudVisible] = useState(false);
   const meditationImmersive = autoScrollRunning && !meditationHudVisible;
@@ -965,6 +967,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startAutoScroll = useCallback(() => {
+    setMeditationSessionSeq((n) => n + 1);
     setMeditationHudVisible(false);
     setAutoScrollRunning(true);
   }, []);
@@ -1137,6 +1140,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     stopTts,
     previewTtsVoice,
     autoScrollRunning,
+    meditationSessionSeq,
     autoScrollSetupOpen,
     meditationHudVisible,
     meditationImmersive,

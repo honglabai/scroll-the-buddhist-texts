@@ -78,6 +78,7 @@ export default function ScrollReaderScreen() {
     toggleTts,
     stopTts,
     autoScrollRunning,
+    meditationSessionSeq,
     autoScrollSetupOpen,
     meditationImmersive,
     setAutoScrollSetupOpen,
@@ -95,13 +96,15 @@ export default function ScrollReaderScreen() {
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => bgmController.isEnabled());
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const [meditationStep, setMeditationStep] = useState<{ seq: number; segmentId: string } | null>(null);
   const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
   const meditationDeckRef = useRef<MeditationDeck | null>(null);
+  const meditationDeckSeqRef = useRef<number>(-1);
   const meditationActiveRef = useRef(false);
   const feedHeightRef = useRef(feedHeight);
   const programmaticJumpLockUntilRef = useRef(0);
-  const lastMeditationSegmentRef = useRef<string | null>(null);
+  const lastMeditationSpokenKeyRef = useRef<string | null>(null);
 
   const currentSegmentIndexRef = useRef(currentSegmentIndex);
   useEffect(() => {
@@ -111,7 +114,12 @@ export default function ScrollReaderScreen() {
   useEffect(() => {
     const prevHeight = feedHeightRef.current;
     feedHeightRef.current = feedHeight;
-    if (prevHeight !== feedHeight && feedItems.length > 0 && currentSegmentIndexRef.current > 0) {
+    if (
+      !meditationActiveRef.current &&
+      prevHeight !== feedHeight &&
+      feedItems.length > 0 &&
+      currentSegmentIndexRef.current > 0
+    ) {
       programmaticJumpLockUntilRef.current = Date.now() + 350;
       flatListRef.current?.scrollToOffset({
         offset: currentSegmentIndexRef.current * feedHeight,
@@ -130,6 +138,23 @@ export default function ScrollReaderScreen() {
     loopAtEnd: true,
     randomOrder: true,
   };
+
+  // Single source of truth for the currently displayed AND spoken meditation card
+  const activeMeditationSegId = useMemo(() => {
+    if (!autoScrollRunning || feedItems.length === 0) return null;
+    if (meditationStep && meditationStep.seq === meditationSessionSeq) {
+      return meditationStep.segmentId;
+    }
+    return feedItems[currentSegmentIndex]?.segment.id ?? feedItems[0]?.segment.id ?? null;
+  }, [autoScrollRunning, feedItems, meditationStep, meditationSessionSeq, currentSegmentIndex]);
+
+  const activeMeditationIndex = useMemo(() => {
+    if (!activeMeditationSegId) return -1;
+    return feedItems.findIndex((fi) => fi.segment.id === activeMeditationSegId);
+  }, [activeMeditationSegId, feedItems]);
+
+  const activeMeditationItem =
+    activeMeditationIndex >= 0 ? feedItems[activeMeditationIndex] : null;
 
   useEffect(() => bgmController.subscribe(setBgmEnabled), []);
 
@@ -195,7 +220,8 @@ export default function ScrollReaderScreen() {
         autoScrollTimerRef.current = null;
       }
       meditationDeckRef.current = null;
-      lastMeditationSegmentRef.current = null;
+      meditationDeckSeqRef.current = -1;
+      lastMeditationSpokenKeyRef.current = null;
       programmaticJumpLockUntilRef.current = 0;
       void wakeLockController.release();
       void stopTts();
@@ -226,20 +252,39 @@ export default function ScrollReaderScreen() {
     };
   }, [autoScrollRunning, autoCfg.durationMinutes, stopAutoScroll, strings.autoScroll.finishedNotice]);
 
+  const advanceMeditationNext = useCallback(() => {
+    const deck = meditationDeckRef.current;
+    if (!deck) return;
+    const nextSegId = deck.consumeNext();
+    if (!nextSegId) {
+      stopAutoScroll();
+      setNoticeBanner(strings.autoScroll.finishedNotice);
+      return;
+    }
+    const nextIdx = feedItems.findIndex((fi) => fi.segment.id === nextSegId);
+    if (nextIdx < 0) {
+      stopAutoScroll();
+      setNoticeBanner(strings.autoScroll.finishedNotice);
+      return;
+    }
+    setMeditationStep({ seq: meditationSessionSeq, segmentId: nextSegId });
+    onSegmentFocused(nextSegId, nextIdx);
+  }, [feedItems, meditationSessionSeq, onSegmentFocused, stopAutoScroll, strings.autoScroll.finishedNotice]);
+
   // Auto-Scroll: Per-card narration + delay + non-repeating advance loop
+  // Both rendered card and spoken MP3 strictly use the exact same activeMeditationItem.
   useEffect(() => {
-    if (!autoScrollRunning || !screenFocusedRef.current || feedItems.length === 0) {
+    if (!autoScrollRunning || !screenFocusedRef.current || !activeMeditationItem) {
       if (autoScrollTimerRef.current) {
         clearTimeout(autoScrollTimerRef.current);
         autoScrollTimerRef.current = null;
       }
       return;
     }
-    const item = feedItems[currentSegmentIndex];
-    if (!item) return;
 
-    // Avoid restarting the exact same card if an unrelated UI state changed while staying on it
-    if (lastMeditationSegmentRef.current === item.segment.id && autoScrollTimerRef.current) {
+    const item = activeMeditationItem;
+    const spokenKey = `${meditationSessionSeq}:${item.segment.id}`;
+    if (lastMeditationSpokenKeyRef.current === spokenKey && autoScrollTimerRef.current) {
       return;
     }
 
@@ -249,50 +294,25 @@ export default function ScrollReaderScreen() {
     }
 
     const useRandom = autoCfg.randomOrder !== false;
-    if (!meditationDeckRef.current) {
+    if (!meditationDeckRef.current || meditationDeckSeqRef.current !== meditationSessionSeq) {
       meditationDeckRef.current = new MeditationDeck(
         feedItems.map((fi) => fi.segment.id),
         item.segment.id,
         useRandom
       );
+      meditationDeckSeqRef.current = meditationSessionSeq;
     } else {
       meditationDeckRef.current.markSeen(item.segment.id);
     }
-    lastMeditationSegmentRef.current = item.segment.id;
+    lastMeditationSpokenKeyRef.current = spokenKey;
 
     let cancelled = false;
     const deck = meditationDeckRef.current;
     const upcomingSegmentId = deck.peekNext();
 
-    const advanceNext = () => {
+    const triggerNext = () => {
       if (cancelled) return;
-      const nextSegId = deck.consumeNext();
-      if (!nextSegId) {
-        // Every unique card in this feed has been shown once; end cleanly without repeating
-        stopAutoScroll();
-        setNoticeBanner(strings.autoScroll.finishedNotice);
-        return;
-      }
-      const nextIdx = feedItems.findIndex((fi) => fi.segment.id === nextSegId);
-      if (nextIdx < 0) {
-        stopAutoScroll();
-        setNoticeBanner(strings.autoScroll.finishedNotice);
-        return;
-      }
-      programmaticJumpLockUntilRef.current = Date.now() + 500;
-      if (useRandom) {
-        flatListRef.current?.scrollToOffset({
-          offset: nextIdx * feedHeightRef.current,
-          animated: false,
-        });
-        onSegmentFocused(nextSegId, nextIdx);
-      } else {
-        flatListRef.current?.scrollToIndex({
-          index: nextIdx,
-          animated: !reduceMotionEffective,
-        });
-        onSegmentFocused(nextSegId, nextIdx);
-      }
+      advanceMeditationNext();
     };
 
     if (autoCfg.readAloud) {
@@ -318,19 +338,19 @@ export default function ScrollReaderScreen() {
         rights: item.rights,
         onDone: () => {
           if (cancelled) return;
-          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.postTtsDelaySec * 1000);
+          autoScrollTimerRef.current = setTimeout(triggerNext, autoCfg.postTtsDelaySec * 1000);
         },
         onError: () => {
           if (cancelled) return;
-          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+          autoScrollTimerRef.current = setTimeout(triggerNext, autoCfg.noTtsDelaySec * 1000);
         },
       }).then((res) => {
         if (!res.started && !cancelled) {
-          autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+          autoScrollTimerRef.current = setTimeout(triggerNext, autoCfg.noTtsDelaySec * 1000);
         }
       });
     } else {
-      autoScrollTimerRef.current = setTimeout(advanceNext, autoCfg.noTtsDelaySec * 1000);
+      autoScrollTimerRef.current = setTimeout(triggerNext, autoCfg.noTtsDelaySec * 1000);
     }
 
     return () => {
@@ -342,21 +362,19 @@ export default function ScrollReaderScreen() {
     };
   }, [
     autoScrollRunning,
-    currentSegmentIndex,
+    meditationSessionSeq,
+    activeMeditationItem,
     feedItems,
     autoCfg.readAloud,
     autoCfg.postTtsDelaySec,
     autoCfg.noTtsDelaySec,
     autoCfg.randomOrder,
-    onSegmentFocused,
+    advanceMeditationNext,
     appLanguage,
     settings.ttsRate,
     settings.ttsTone,
     settings.ttsBgmDucking,
     settings.ttsVoiceId,
-    reduceMotionEffective,
-    stopAutoScroll,
-    strings.autoScroll.finishedNotice,
   ]);
 
   const onFeedLayout = (e: { nativeEvent: { layout: { height: number } } }) => {
@@ -376,19 +394,10 @@ export default function ScrollReaderScreen() {
     ({ viewableItems }: { viewableItems: { index?: number | null; item: unknown }[] }) => {
       const first = viewableItems[0];
       if (!first || typeof first.index !== 'number') return;
-      // Ignore stale scroll settlement echoes right after a programmatic meditation jump
-      if (meditationActiveRef.current && Date.now() < programmaticJumpLockUntilRef.current) {
+      if (meditationActiveRef.current || Date.now() < programmaticJumpLockUntilRef.current) {
         return;
       }
       const item = first.item as FeedItem;
-      // During active meditation, ignore scroll callbacks that try to bounce back to an already-seen card
-      if (
-        meditationActiveRef.current &&
-        meditationDeckRef.current?.hasSeen(item.segment.id) &&
-        lastMeditationSegmentRef.current !== item.segment.id
-      ) {
-        return;
-      }
       onSegmentFocusedRef.current(item.segment.id, first.index);
     },
     []
@@ -442,10 +451,12 @@ export default function ScrollReaderScreen() {
   const currentWorkTitle = currentWork ? getLocalizedWorkTitle(currentWork, appLanguage) : '';
   const shortWorkTitle = currentWorkTitle.replace(/\s*\(.*\)/, '');
   const activeTopicDisplay = activeTopic ? getLocalizedTopicLabel(activeTopic, appLanguage) : null;
+  const displayedIndex =
+    autoScrollRunning && activeMeditationIndex >= 0 ? activeMeditationIndex : currentSegmentIndex;
   const selectorChipLabel =
     currentMode === 'topic' && activeTopicDisplay
       ? activeTopicDisplay
-      : `${shortWorkTitle} ${currentSegmentIndex + 1}`;
+      : `${shortWorkTitle} ${displayedIndex + 1}`;
 
   const scrollBackdropSource = resolvePageArtwork('scroll', settings, currentWork?.id).source;
 
@@ -621,16 +632,61 @@ export default function ScrollReaderScreen() {
           </View>
         )}
 
-        {/* Full-Screen Vertical Snap Feed */}
+        {/* Full-Screen Stage: Direct single-card rendering during Meditation guarantees 100% text-audio sync */}
         {feedItems.length === 0 ? (
           <View style={[styles.center, { backgroundColor: palette.background }]}>
             <Text style={{ color: palette.textSecondary, fontSize: 15 }}>{strings.home.emptyFeed}</Text>
+          </View>
+        ) : autoScrollRunning && activeMeditationItem ? (
+          <View style={styles.feedList}>
+            <VerseCard
+              key={activeMeditationItem.segment.id}
+              item={activeMeditationItem}
+              index={activeMeditationIndex}
+              total={feedItems.length}
+              cardHeight={feedHeight}
+              topInset={Math.max(insets.top, 10)}
+              bottomInset={68 + insets.bottom}
+              palette={palette}
+              appLanguage={appLanguage}
+              fontScaleLevel={settings.fontScaleLevel}
+              fontStyle={settings.fontStyle}
+              lineHeightMultiplier={settings.lineHeightMultiplier}
+              isBookmarked={bookmarkedIds.has(activeMeditationItem.segment.id)}
+              noteCount={noteCountMap.get(activeMeditationItem.segment.id) ?? 0}
+              isTtsActive={ttsActiveSegmentId === activeMeditationItem.segment.id}
+              isBgmEnabled={bgmEnabled}
+              scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
+              immersive={meditationImmersive}
+              canGoNext={feedItems.length > 1}
+              onNext={advanceMeditationNext}
+              onToggleBgm={() => bgmController.toggle()}
+              onToggleBookmark={() =>
+                toggleBookmark(
+                  activeMeditationItem.segment.id,
+                  activeMeditationItem.edition.id,
+                  strings.saved.defaultFolder
+                )
+              }
+              onOpenStudy={() => setStudyItem(activeMeditationItem)}
+              onOpenNote={() => setNoteItem(activeMeditationItem)}
+              onOpenViralCard={() => setViralItem(activeMeditationItem)}
+              onToggleTts={async (spokenText) => {
+                const errMsg = await toggleTts(activeMeditationItem, spokenText);
+                if (errMsg) setNoticeBanner(errMsg);
+              }}
+            />
           </View>
         ) : (
           <FlatList
             ref={flatListRef}
             style={styles.feedList}
             data={feedItems}
+            initialScrollIndex={
+              currentSegmentIndex > 0 && currentSegmentIndex < feedItems.length
+                ? currentSegmentIndex
+                : undefined
+            }
             extraData={`${meditationImmersive}-${ttsActiveSegmentId ?? ''}-${bgmEnabled}`}
             keyExtractor={(item) => item.segment.id}
             pagingEnabled
