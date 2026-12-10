@@ -9,6 +9,7 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from './theme';
 
 interface ScenicHeroCardProps {
   source: ImageSourcePropType;
@@ -38,105 +39,91 @@ export function ScenicHeroCard({
   onPressChangeArt,
   changeArtLabel,
   height = 240,
-  cardBg,
-  cardBorder,
+  cardBg: _cardBg,
+  cardBorder: _cardBorder,
 }: ScenicHeroCardProps) {
   return (
-    <View style={[styles.outerCard, styles.cardShadow, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-      <View style={styles.heroFrame}>
-        <ImageBackground
-          source={source}
-          style={[styles.heroBg, { height }]}
-          imageStyle={styles.heroBgImage}
-          resizeMode="cover"
-        >
-          <View style={styles.scrimTop} />
-          {Platform.OS === 'web' ? (
-            <View
-              style={[
-                styles.scrimGradient,
-                {
-                  backgroundImage:
-                    'linear-gradient(180deg, rgba(16,18,15,0.06) 0%, rgba(16,18,15,0.28) 44%, rgba(16,18,15,0.78) 100%)',
-                } as unknown as Record<string, unknown>,
-              ]}
-            />
-          ) : (
-            <View style={styles.scrimBottomNative} />
-          )}
+    <View style={styles.heroFrame}>
+      <ImageBackground
+        source={source}
+        style={[styles.heroBg, { height }]}
+        imageStyle={styles.heroBgImage}
+        resizeMode="cover"
+      >
+        <View style={styles.scrimTop} />
+        {Platform.OS === 'web' ? (
+          <View
+            style={[
+              styles.scrimGradient,
+              {
+                backgroundImage:
+                  'linear-gradient(180deg, rgba(16,18,15,0.06) 0%, rgba(16,18,15,0.28) 44%, rgba(16,18,15,0.78) 100%)',
+              } as unknown as Record<string, unknown>,
+            ]}
+          />
+        ) : (
+          <View style={styles.scrimBottomNative} />
+        )}
 
-          <View style={styles.innerContent}>
-            <View style={styles.topRow}>
-              {badgeText ? (
-                <View style={styles.badgePill}>
-                  <Text style={styles.badgeText}>{badgeText}</Text>
-                </View>
-              ) : (
-                <View />
-              )}
-              {onPressChangeArt ? (
-                <Pressable
-                  onPress={onPressChangeArt}
-                  accessibilityRole="button"
-                  accessibilityLabel={changeArtLabel ?? 'Change art'}
-                  style={styles.artBtn}
-                >
-                  <Ionicons name="image-outline" size={14} color="#FFFFFF" />
-                  {changeArtLabel ? <Text style={styles.artBtnText}>{changeArtLabel}</Text> : null}
-                </Pressable>
-              ) : null}
-            </View>
-
-            <View style={styles.bottomStack}>
-              <Text style={styles.heroTitle} numberOfLines={2}>
-                {title}
-              </Text>
-              {subtitle ? (
-                <Text style={styles.heroSub} numberOfLines={2}>
-                  {subtitle}
-                </Text>
-              ) : null}
-
-              {typeof progressPct === 'number' ? (
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
-                </View>
-              ) : null}
-
-              {ctaLabel && onPressCta ? (
-                <Pressable
-                  onPress={onPressCta}
-                  accessibilityRole="button"
-                  accessibilityLabel={ctaLabel}
-                  style={styles.ctaBtn}
-                >
-                  {ctaIcon ? <Ionicons name={ctaIcon} size={15} color="#FFFFFF" /> : null}
-                  <Text style={styles.ctaText}>{ctaLabel}</Text>
-                </Pressable>
-              ) : null}
-            </View>
+        <View style={styles.innerContent}>
+          <View style={styles.topRow}>
+            {badgeText ? (
+              <View style={styles.badgePill}>
+                <Text style={styles.badgeText}>{badgeText}</Text>
+              </View>
+            ) : (
+              <View />
+            )}
+            {onPressChangeArt ? (
+              <Pressable
+                onPress={onPressChangeArt}
+                accessibilityRole="button"
+                accessibilityLabel={changeArtLabel ?? 'Change art'}
+                style={[styles.artBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+              >
+                <Ionicons name="image-outline" size={13} color="#FFFFFF" />
+                {changeArtLabel ? <Text style={styles.artBtnText}>{changeArtLabel}</Text> : null}
+              </Pressable>
+            ) : null}
           </View>
-        </ImageBackground>
-      </View>
+
+          <View style={styles.bottomStack}>
+            <Text style={styles.heroTitle} numberOfLines={2}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text style={styles.heroSub} numberOfLines={2}>
+                {subtitle}
+              </Text>
+            ) : null}
+
+            {typeof progressPct === 'number' ? (
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+              </View>
+            ) : null}
+
+            {ctaLabel && onPressCta ? (
+              <Pressable
+                onPress={onPressCta}
+                accessibilityRole="button"
+                accessibilityLabel={ctaLabel}
+                style={[styles.ctaBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+              >
+                {ctaIcon ? <Ionicons name={ctaIcon} size={14} color="#FFFFFF" /> : null}
+                <Text style={styles.ctaText}>{ctaLabel}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </ImageBackground>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outerCard: {
-    borderRadius: 24,
-    padding: 12,
-    borderWidth: 1,
-  },
-  cardShadow: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
   heroFrame: {
-    borderRadius: 18,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   heroBg: {
@@ -144,7 +131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   heroBgImage: {
-    borderRadius: 18,
+    borderRadius: 14,
   },
   scrimTop: {
     position: 'absolute',
@@ -182,25 +169,22 @@ const styles = StyleSheet.create({
   },
   badgePill: {
     backgroundColor: 'rgba(66, 58, 42, 0.72)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: LIQUID_RADIUS,
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   artBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(24, 26, 22, 0.62)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
   },
   artBtnText: {
     color: '#FFFFFF',
@@ -237,19 +221,17 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     marginTop: 4,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(28, 30, 26, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.26)',
+    height: 40,
+    borderRadius: LIQUID_RADIUS,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   ctaText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

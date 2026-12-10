@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import type { AutoScrollConfig } from '../domain/types';
 import { useApp } from '../features/app/AppProvider';
-import { MIN_TOUCH_SIZE } from './theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from './theme';
 
 const POST_TTS_DELAY_OPTIONS = [1, 2, 3, 5, 8];
 const NO_TTS_DELAY_OPTIONS = [5, 8, 10, 15, 20, 30];
@@ -110,10 +110,7 @@ export function AutoScrollSetupModal({
                       onPress={() => setDraft((prev) => ({ ...prev, durationMinutes: mins }))}
                       style={[
                         styles.chip,
-                        {
-                          backgroundColor: selected ? palette.coral : palette.surfaceElevated,
-                          borderColor: selected ? palette.coral : palette.border,
-                        },
+                        getLiquidGlassButtonStyle(selected ? 'primary' : 'secondary', palette.mode),
                       ]}
                       accessibilityRole="button"
                     >
@@ -121,7 +118,7 @@ export function AutoScrollSetupModal({
                         style={{
                           color: selected ? '#FFFFFF' : palette.textPrimary,
                           fontWeight: '700',
-                          fontSize: 13,
+                          fontSize: 12,
                         }}
                       >
                         {mins === 0
@@ -191,10 +188,7 @@ export function AutoScrollSetupModal({
                       }
                       style={[
                         styles.chip,
-                        {
-                          backgroundColor: selected ? palette.coral : palette.surfaceElevated,
-                          borderColor: selected ? palette.coral : palette.border,
-                        },
+                        getLiquidGlassButtonStyle(selected ? 'primary' : 'secondary', palette.mode),
                       ]}
                       accessibilityRole="button"
                     >
@@ -202,7 +196,7 @@ export function AutoScrollSetupModal({
                         style={{
                           color: selected ? '#FFFFFF' : palette.textPrimary,
                           fontWeight: '700',
-                          fontSize: 13,
+                          fontSize: 12,
                         }}
                       >
                         {strings.autoScroll.secondsUnit(sec)}
@@ -230,15 +224,15 @@ export function AutoScrollSetupModal({
               />
             </View>
 
-            <View style={[styles.infoBox, { backgroundColor: palette.surfaceElevated }]}>
-              <Ionicons name="eye-off-outline" size={16} color={palette.coral} />
+            <View style={[styles.infoRow, { borderBottomColor: palette.border }]}>
+              <Ionicons name="eye-off-outline" size={15} color={palette.coral} />
               <Text style={[styles.infoText, { color: palette.textSecondary }]}>
                 {strings.autoScroll.tapToRevealNote}
               </Text>
             </View>
 
-            <View style={[styles.infoBox, { backgroundColor: palette.surfaceElevated, marginTop: 8 }]}>
-              <Ionicons name="sunny-outline" size={16} color={palette.coral} />
+            <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
+              <Ionicons name="sunny-outline" size={15} color={palette.coral} />
               <Text style={[styles.infoText, { color: palette.textSecondary }]}>
                 {strings.autoScroll.wakeLockNote}
               </Text>
@@ -250,22 +244,22 @@ export function AutoScrollSetupModal({
               onPress={handleSaveOnly}
               style={[
                 styles.secondaryBtn,
-                { borderColor: palette.border, backgroundColor: palette.surfaceElevated },
+                getLiquidGlassButtonStyle('secondary', palette.mode),
               ]}
               accessibilityRole="button"
             >
-              <Text style={{ color: palette.textPrimary, fontWeight: '700', fontSize: 14 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
                 {strings.autoScroll.saveOnlyBtn}
               </Text>
             </Pressable>
             <Pressable
               onPress={handleStartNow}
-              style={[styles.primaryBtn, { backgroundColor: palette.coral }]}
+              style={[styles.primaryBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
               accessibilityRole="button"
             >
-              <Ionicons name="flower-outline" size={17} color="#FFFFFF" />
+              <Ionicons name="flower-outline" size={16} color="#FFFFFF" />
               <Text
-                style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}
+                style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -342,21 +336,19 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: 1,
-    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
+    minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoBox: {
-    marginTop: 12,
-    borderRadius: 12,
-    padding: 11,
+  infoRow: {
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -368,26 +360,27 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 12,
+    gap: 6,
+    marginTop: 10,
   },
   secondaryBtn: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 999,
-    borderWidth: 1,
+    minHeight: 40,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   primaryBtn: {
     flex: 1.5,
-    minHeight: 48,
-    borderRadius: 999,
+    minHeight: 40,
+    borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
 });

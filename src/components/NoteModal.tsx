@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useApp, type FeedItem } from '../features/app/AppProvider';
 import { getLocalizedSourceRef, getLocalizedWorkTitle } from '../i18n/strings';
-import { MIN_TOUCH_SIZE } from './theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from './theme';
 
 export function NoteModal({
   visible,
@@ -126,10 +126,11 @@ export function NoteModal({
             accessibilityLabel={strings.noteModal.saveBtn}
             style={[
               styles.saveBtn,
-              { backgroundColor: body.trim() ? palette.primary : palette.secondary },
+              getLiquidGlassButtonStyle(body.trim() ? 'primary' : 'secondary', palette.mode),
+              !body.trim() && { opacity: 0.55 },
             ]}
           >
-            <Text style={{ color: palette.textOnPrimary, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: body.trim() ? '#FFFFFF' : palette.textSecondary, fontWeight: '700', fontSize: 14 }}>
               {editingNoteId ? strings.noteModal.updateBtn : strings.noteModal.saveBtn}
             </Text>
           </Pressable>
@@ -145,7 +146,7 @@ export function NoteModal({
             segmentNotes.map((n) => (
               <View
                 key={n.id}
-                style={[styles.noteCard, { backgroundColor: palette.card, borderColor: palette.border }]}
+                style={[styles.noteCard, { borderBottomColor: palette.border }]}
               >
                 <Text style={{ color: palette.textPrimary, fontSize: 15, lineHeight: 22 }}>{n.body}</Text>
                 {n.tags.length > 0 && (
@@ -205,31 +206,32 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 40 },
   textArea: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    minHeight: 130,
+    borderRadius: LIQUID_RADIUS,
+    padding: 12,
+    minHeight: 120,
     textAlignVertical: 'top',
-    fontSize: 15,
+    fontSize: 14,
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: MIN_TOUCH_SIZE,
+    borderRadius: LIQUID_RADIUS,
+    padding: 10,
+    minHeight: 40,
     fontSize: 14,
   },
   saveBtn: {
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 12,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionTitle: { fontSize: 15, fontWeight: '700', marginTop: 12 },
+  sectionTitle: { fontSize: 15, fontWeight: '700', marginTop: 10 },
   noteCard: {
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
   noteFooter: {
     flexDirection: 'row',

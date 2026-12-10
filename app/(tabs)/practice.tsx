@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../../src/components/ScenicHeroCard';
 import { resolvePageArtwork, resolveWorkArtwork } from '../../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE } from '../../src/components/theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from '../../src/components/theme';
 import { useApp } from '../../src/features/app/AppProvider';
 import { getLocalizedPlanDesc, getLocalizedPlanTitle } from '../../src/i18n/strings';
 
@@ -71,9 +71,9 @@ export default function PracticeScreen() {
             onPress={() => router.push('/my')}
             accessibilityRole="button"
             accessibilityLabel={strings.tabs.my}
-            style={[styles.profileBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+            style={[styles.profileBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
           >
-            <Ionicons name="person-circle-outline" size={24} color={palette.textPrimary} />
+            <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
           </Pressable>
         </View>
         <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
@@ -93,7 +93,7 @@ export default function PracticeScreen() {
         />
 
         {/* Breathing / Reflection Timer */}
-        <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.practice.timerTitle}</Text>
@@ -109,9 +109,9 @@ export default function PracticeScreen() {
                 if (meditationSec === 0) setMeditationSec(180);
                 setTimerRunning((v) => !v);
               }}
-              style={[styles.btn, { backgroundColor: palette.coral }]}
+              style={[styles.btn, getLiquidGlassButtonStyle('primary', palette.mode)]}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                 {timerRunning
                   ? strings.practice.pause
                   : meditationSec === 0
@@ -124,9 +124,9 @@ export default function PracticeScreen() {
                 setTimerRunning(false);
                 setMeditationSec(180);
               }}
-              style={[styles.btnOutline, { borderColor: palette.border }]}
+              style={[styles.btnOutline, getLiquidGlassButtonStyle('secondary', palette.mode)]}
             >
-              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>{strings.practice.reset}</Text>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600', fontSize: 13 }}>{strings.practice.reset}</Text>
             </Pressable>
           </View>
         </View>
@@ -140,7 +140,7 @@ export default function PracticeScreen() {
           const nextDay = completedCount + 1;
 
           return (
-            <View key={plan.id} style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View key={plan.id} style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
               <View style={styles.rowBetween}>
                 <Image
                   source={resolveWorkArtwork(plan.workId).source}
@@ -150,30 +150,30 @@ export default function PracticeScreen() {
                 <Text style={[styles.cardTitle, { color: palette.textPrimary, flex: 1 }]}>
                   {getLocalizedPlanTitle(plan, appLanguage)}
                 </Text>
-                <Text style={{ color: palette.coral, fontWeight: '700', fontSize: 13 }}>
+                <Text style={{ color: palette.coral, fontWeight: '700', fontSize: 12 }}>
                   {completedCount} / {plan.durationDays}
                   {strings.practice.daysUnit} ({pct}%)
                 </Text>
               </View>
-              <Text style={{ color: palette.textSecondary, fontSize: 14, lineHeight: 20 }}>
+              <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19 }}>
                 {getLocalizedPlanDesc(plan, appLanguage)}
               </Text>
 
-              <View style={[styles.progressTrack, { backgroundColor: palette.background }]}>
+              <View style={[styles.progressTrack, { backgroundColor: palette.border }]}>
                 <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: palette.coral }]} />
               </View>
 
               {!prog ? (
                 <Pressable
                   onPress={() => startPlan(plan.id)}
-                  style={[styles.btn, { backgroundColor: palette.coral }]}
+                  style={[styles.btn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                     {strings.practice.startPlan}
                   </Text>
                 </Pressable>
               ) : (
-                <View style={{ gap: 10 }}>
+                <View style={{ gap: 8 }}>
                   <View style={styles.timerActions}>
                     <Pressable
                       onPress={async () => {
@@ -184,9 +184,9 @@ export default function PracticeScreen() {
                           router.push('/(tabs)/scroll');
                         }
                       }}
-                      style={[styles.btn, { backgroundColor: palette.coral }]}
+                      style={[styles.btn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                     >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                         {strings.practice.readDay(nextDay)}
                       </Text>
                     </Pressable>
@@ -196,10 +196,10 @@ export default function PracticeScreen() {
                         const dayItem = items.find((i) => i.dayNumber === nextDay);
                         await completePlanDay(plan.id, nextDay, dayItem?.segmentIds ?? []);
                       }}
-                      style={[styles.btnOutline, { borderColor: palette.coral }]}
+                      style={[styles.btnOutline, getLiquidGlassButtonStyle('secondary', palette.mode)]}
                     >
-                      <Ionicons name="checkmark" size={16} color={palette.coral} />
-                      <Text style={{ color: palette.coral, fontWeight: '600' }}>
+                      <Ionicons name="checkmark" size={15} color={palette.coral} />
+                      <Text style={{ color: palette.coral, fontWeight: '600', fontSize: 13 }}>
                         {strings.practice.manualComplete}
                       </Text>
                     </Pressable>
@@ -236,52 +236,47 @@ export default function PracticeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 18, gap: 14, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 12, gap: 8, paddingBottom: 32 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
   profileBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  subtitle: { fontSize: 13, lineHeight: 19 },
-  sectionHeader: { fontSize: 17, fontWeight: '800', marginTop: 6 },
-  card: {
-    padding: 18,
-    borderRadius: 20,
-    borderWidth: 1,
+  subtitle: { fontSize: 13, lineHeight: 19, marginBottom: 4 },
+  sectionHeader: { fontSize: 16, fontWeight: '800', marginTop: 12 },
+  sectionBlock: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 1,
   },
   cardTitle: { fontSize: 16, fontWeight: '700' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  timerText: { fontSize: 26, fontWeight: '800' },
-  timerActions: { flexDirection: 'row', gap: 10 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  timerText: { fontSize: 24, fontWeight: '800' },
+  timerActions: { flexDirection: 'row', gap: 6 },
   btn: {
     flex: 1,
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 14,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnOutline: {
-    minHeight: MIN_TOUCH_SIZE,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
-  progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 4 },
-  planThumb: { width: 44, height: 44, borderRadius: 10 },
+  progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
+  planThumb: { width: 42, height: 42, borderRadius: LIQUID_RADIUS },
 });

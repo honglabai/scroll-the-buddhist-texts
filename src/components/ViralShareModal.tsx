@@ -25,8 +25,10 @@ import {
 import { buildSharePayload } from '../services/shareService';
 import { resolveSegmentCardTheme } from './pageArtworks';
 import {
+  getLiquidGlassButtonStyle,
   KEEP_ALL_TEXT_PROPS,
   KEEP_ALL_TEXT_STYLE,
+  LIQUID_RADIUS,
   MIN_TOUCH_SIZE,
   OUTLINED_WHITE_TEXT_STYLE,
 } from './theme';
@@ -412,13 +414,10 @@ export function ViralShareModal({
                     onPress={() => setPreset(key)}
                     style={[
                       styles.presetChip,
-                      {
-                        borderColor: active ? '#C5A26A' : '#3A4A43',
-                        backgroundColor: active ? '#2E473C' : '#1D2824',
-                      },
+                      getLiquidGlassButtonStyle(active ? 'primary' : 'darkGlass', 'dark'),
                     ]}
                   >
-                    <Text style={{ color: '#F2EFE6', fontWeight: '700', fontSize: 13 }}>
+                    <Text style={{ color: '#F2EFE6', fontWeight: '700', fontSize: 12 }}>
                       {strings.viralModal.presets[key]}
                     </Text>
                   </Pressable>
@@ -496,33 +495,35 @@ export function ViralShareModal({
                 onPress={handleSaveCardImage}
                 accessibilityRole="button"
                 accessibilityLabel={strings.viralModal.saveImage}
-                style={[styles.primaryBtn, { backgroundColor: '#C5A26A' }]}
+                style={[styles.primaryBtn, getLiquidGlassButtonStyle('primary', 'dark')]}
               >
-                <Ionicons name="image-outline" size={18} color="#19221F" />
+                <Ionicons name="image-outline" size={16} color="#FFFFFF" />
                 <Text style={styles.primaryBtnText}>
                   {Platform.OS === 'web' ? strings.viralModal.saveImage : strings.viralModal.shareCard}
                 </Text>
               </Pressable>
 
-              <Pressable
-                onPress={handleCopy}
-                accessibilityRole="button"
-                accessibilityLabel={strings.viralModal.copyText}
-                style={[styles.secondaryBtn, { borderColor: '#526756' }]}
-              >
-                <Ionicons name="copy-outline" size={18} color="#F2EFE6" />
-                <Text style={styles.secondaryBtnText}>{strings.viralModal.copyText}</Text>
-              </Pressable>
+              <View style={styles.secondaryRow}>
+                <Pressable
+                  onPress={handleCopy}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.viralModal.copyText}
+                  style={[styles.secondaryBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+                >
+                  <Ionicons name="copy-outline" size={16} color="#F2EFE6" />
+                  <Text style={styles.secondaryBtnText}>{strings.viralModal.copyText}</Text>
+                </Pressable>
 
-              <Pressable
-                onPress={handleNativeOrWebShare}
-                accessibilityRole="button"
-                accessibilityLabel={strings.viralModal.sendFriend}
-                style={[styles.secondaryBtn, { borderColor: '#526756' }]}
-              >
-                <Ionicons name="paper-plane-outline" size={18} color="#F2EFE6" />
-                <Text style={styles.secondaryBtnText}>{strings.viralModal.sendFriend}</Text>
-              </Pressable>
+                <Pressable
+                  onPress={handleNativeOrWebShare}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.viralModal.sendFriend}
+                  style={[styles.secondaryBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+                >
+                  <Ionicons name="paper-plane-outline" size={16} color="#F2EFE6" />
+                  <Text style={styles.secondaryBtnText}>{strings.viralModal.sendFriend}</Text>
+                </Pressable>
+              </View>
             </View>
           </ScrollView>
         </View>
@@ -560,12 +561,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  presetRow: { flexDirection: 'row', gap: 8 },
+  presetRow: { flexDirection: 'row', gap: 6 },
   presetChip: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: 12,
-    borderWidth: 1,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -623,24 +625,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginVertical: 6,
   },
-  btnGrid: { gap: 10, marginTop: 4, paddingBottom: 12 },
+  btnGrid: { gap: 6, marginTop: 4, paddingBottom: 12 },
+  secondaryRow: { flexDirection: 'row', gap: 6 },
   primaryBtn: {
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 14,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
-  primaryBtnText: { color: '#19221F', fontWeight: '800', fontSize: 15 },
+  primaryBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   secondaryBtn: {
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 14,
-    borderWidth: 1,
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
-  secondaryBtnText: { color: '#F2EFE6', fontWeight: '700', fontSize: 14 },
+  secondaryBtnText: { color: '#F2EFE6', fontWeight: '700', fontSize: 13 },
 });

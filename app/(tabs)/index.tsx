@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { ARTWORK_PRESETS, resolvePageArtwork } from '../../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE } from '../../src/components/theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from '../../src/components/theme';
 import { TOPICS } from '../../src/domain/readingRules';
 import { useApp } from '../../src/features/app/AppProvider';
 import {
@@ -115,10 +115,10 @@ export default function TodayScreen() {
                 accessibilityLabel={`${strings.today.streakLabel} ${readEventsCount}`}
                 style={[
                   styles.streakPill,
-                  { backgroundColor: isDark ? '#332522' : '#F4E4DF' },
+                  getLiquidGlassButtonStyle('secondary', palette.mode),
                 ]}
               >
-                <Ionicons name="flame" size={16} color={palette.coral} />
+                <Ionicons name="flame" size={14} color={palette.coral} />
                 <Text style={[styles.streakCount, { color: palette.textPrimary }]}>
                   {readEventsCount}
                 </Text>
@@ -128,9 +128,9 @@ export default function TodayScreen() {
                 onPress={() => router.push('/my')}
                 accessibilityRole="button"
                 accessibilityLabel={strings.tabs.my}
-                style={styles.profileBtn}
+                style={[styles.profileBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
               >
-                <Ionicons name="person-circle-outline" size={30} color={palette.textPrimary} />
+                <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
               </Pressable>
             </View>
           </View>
@@ -166,14 +166,8 @@ export default function TodayScreen() {
             </View>
           )}
 
-          {/* Card 1: Main Scripture Journey Hero Card */}
-          <View
-            style={[
-              styles.sectionCard,
-              styles.cardShadow,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
+          {/* Section 1: Main Scripture Journey Hero */}
+          <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
             <View style={styles.cardHeaderRow}>
               <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
                 {strings.today.journeyTitle}
@@ -182,7 +176,7 @@ export default function TodayScreen() {
                 onPress={() => router.push('/(tabs)/library')}
                 accessibilityRole="button"
                 accessibilityLabel={strings.today.chooseText}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={[styles.chooseTextBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
               >
                 <Text style={[styles.chooseTextLink, { color: palette.coral }]}>
                   {strings.today.chooseText}
@@ -222,9 +216,9 @@ export default function TodayScreen() {
                       onPress={() => setBgPickerOpen(true)}
                       accessibilityRole="button"
                       accessibilityLabel={strings.artwork.changeBg}
-                      style={styles.heroArtBtn}
+                      style={[styles.heroArtBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
                     >
-                      <Ionicons name="image-outline" size={14} color="#FFFFFF" />
+                      <Ionicons name="image-outline" size={13} color="#FFFFFF" />
                       <Text style={styles.heroArtBtnText}>{strings.artwork.changeBg}</Text>
                     </Pressable>
                   </View>
@@ -245,9 +239,9 @@ export default function TodayScreen() {
                       onPress={() => router.push('/(tabs)/scroll')}
                       accessibilityRole="button"
                       accessibilityLabel={strings.today.continueReading}
-                      style={styles.continueBtn}
+                      style={[styles.continueBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
                     >
-                      <Ionicons name="play" size={15} color="#FFFFFF" />
+                      <Ionicons name="play" size={14} color="#FFFFFF" />
                       <Text style={styles.continueBtnText}>{strings.today.continueReading}</Text>
                     </Pressable>
                   </View>
@@ -256,14 +250,8 @@ export default function TodayScreen() {
             </View>
           </View>
 
-          {/* Card 2: More Ways to Contemplate */}
-          <View
-            style={[
-              styles.sectionCard,
-              styles.cardShadow,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
+          {/* Section 2: More Ways to Contemplate */}
+          <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
             <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
               {strings.today.otherWaysTitle}
             </Text>
@@ -278,7 +266,7 @@ export default function TodayScreen() {
                 <ImageBackground
                   source={plansTileArtSource}
                   style={styles.wayBg}
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: 14 }}
                   resizeMode="cover"
                 >
                   <View style={styles.wayScrim} />
@@ -308,7 +296,7 @@ export default function TodayScreen() {
                 <ImageBackground
                   source={topicsTileArtSource}
                   style={styles.wayBg}
-                  imageStyle={{ borderRadius: 18 }}
+                  imageStyle={{ borderRadius: 14 }}
                   resizeMode="cover"
                 >
                   <View style={styles.wayScrim} />
@@ -337,13 +325,12 @@ export default function TodayScreen() {
             accessibilityRole="button"
             accessibilityLabel={strings.today.savedRowTitle}
             style={[
-              styles.savedSummaryCard,
-              styles.cardShadow,
-              { backgroundColor: palette.card, borderColor: palette.border },
+              styles.savedSummaryRow,
+              { borderBottomColor: palette.border },
             ]}
           >
-            <View style={[styles.savedIconBox, { backgroundColor: isDark ? '#332522' : '#F6E8E4' }]}>
-              <Ionicons name="bookmark" size={20} color={palette.coral} />
+            <View style={[styles.savedIconBox, { backgroundColor: isDark ? 'rgba(223,109,92,0.16)' : 'rgba(201,91,75,0.12)' }]}>
+              <Ionicons name="bookmark" size={18} color={palette.coral} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.textPrimary, fontSize: 15, fontWeight: '700' }}>
@@ -353,7 +340,7 @@ export default function TodayScreen() {
                 {strings.today.savedRowSub(bookmarks.length, notes.length)}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={palette.textSecondary} />
+            <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
           </Pressable>
         </View>
       </ScrollView>
@@ -380,7 +367,7 @@ export default function TodayScreen() {
                 <Ionicons name="close" size={22} color={palette.textPrimary} />
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ paddingBottom: 12 }}>
               {TOPICS.map((t) => (
                 <Pressable
                   key={t.id}
@@ -389,7 +376,7 @@ export default function TodayScreen() {
                     await selectTopicFeed(t.id);
                     router.push('/(tabs)/scroll');
                   }}
-                  style={[styles.topicRow, { borderColor: palette.border }]}
+                  style={[styles.topicRow, { borderBottomColor: palette.border }]}
                 >
                   <Text style={{ color: palette.textPrimary, fontWeight: '600', fontSize: 15 }}>
                     {getLocalizedTopicLabel(t.id, appLanguage)}
@@ -423,63 +410,57 @@ const styles = StyleSheet.create({
   innerStage: {
     width: '100%',
     maxWidth: 480,
-    gap: 16,
+    gap: 2,
   },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
   dateTitle: {
-    fontSize: 34,
+    fontSize: 32,
     fontWeight: '400',
     letterSpacing: -0.5,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
   },
   streakPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 18,
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
   },
   streakCount: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
   profileBtn: {
-    minWidth: 38,
-    minHeight: 38,
+    width: 34,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
   installBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: LIQUID_RADIUS,
     borderWidth: 1,
     gap: 8,
+    marginBottom: 4,
   },
-  sectionCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 18,
-    gap: 14,
-  },
-  cardShadow: {
-    shadowColor: '#1F1D1A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+  sectionBlock: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -487,25 +468,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
+  chooseTextBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
+  },
   chooseTextLink: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
   },
   heroFrame: {
-    borderRadius: 20,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   heroBg: {
-    height: 312,
+    height: 300,
     width: '100%',
     justifyContent: 'space-between',
   },
   heroBgImage: {
-    borderRadius: 20,
+    borderRadius: 14,
   },
   heroScrimTop: {
     position: 'absolute',
@@ -544,13 +530,10 @@ const styles = StyleSheet.create({
   heroArtBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(24, 26, 22, 0.62)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
   },
   heroArtBtnText: {
     color: '#FFFFFF',
@@ -560,13 +543,13 @@ const styles = StyleSheet.create({
   verseBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(92, 82, 58, 0.72)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
   },
   verseBadgeText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   heroBottomStack: {
@@ -597,29 +580,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   continueBtn: {
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(30, 32, 28, 0.76)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
+    height: 40,
+    borderRadius: LIQUID_RADIUS,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   continueBtnText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
   },
   waysGrid: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   wayTile: {
     flex: 1,
-    height: 142,
-    borderRadius: 18,
+    height: 132,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   wayBg: {
@@ -633,11 +614,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     backgroundColor: 'rgba(18, 22, 18, 0.42)',
-    borderRadius: 18,
+    borderRadius: 14,
   },
   wayInner: {
     flex: 1,
-    padding: 14,
+    padding: 12,
     justifyContent: 'space-between',
   },
   wayTopRow: {
@@ -646,16 +627,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   wayIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   wayTitle: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
   },
   waySub: {
@@ -664,18 +645,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: '600',
   },
-  savedSummaryCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
+  savedSummaryRow: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   savedIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -704,9 +684,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: MIN_TOUCH_SIZE,
   },
 });

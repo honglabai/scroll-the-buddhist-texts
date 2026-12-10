@@ -23,8 +23,10 @@ import {
 import { resolveSegmentCardTheme } from './pageArtworks';
 import {
   getFontSize,
+  getLiquidGlassButtonStyle,
   KEEP_ALL_TEXT_PROPS,
   KEEP_ALL_TEXT_STYLE,
+  LIQUID_RADIUS,
   MIN_TOUCH_SIZE,
   OUTLINED_WHITE_TEXT_STYLE,
   type ThemePalette,
@@ -162,14 +164,14 @@ export function VerseCard({
 
       {/* Discreet Counter + Draft Status Pill below Floating Top Bar */}
       {!immersive && (
-        <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 4 }]}>
-          <View style={styles.counterBadge}>
+        <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 2 }]}>
+          <View style={[styles.counterBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]}>
             <Text style={[styles.counterBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
               {index + 1} / {total}
             </Text>
           </View>
           {hasParaphrase && (
-            <View style={styles.draftBadge}>
+            <View style={[styles.draftBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]}>
               <Text style={[styles.draftBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
                 {strings.shortCard.draftBadge}
               </Text>
@@ -253,7 +255,7 @@ export function VerseCard({
                 <Pressable
                   onPress={() => setShowFullTranslation((v) => !v)}
                   accessibilityRole="button"
-                  style={styles.inlineChip}
+                  style={[styles.inlineChip, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
                 >
                   <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
                     {showFullTranslation
@@ -266,7 +268,7 @@ export function VerseCard({
                 <Pressable
                   onPress={() => setLongReadOpen(true)}
                   accessibilityRole="button"
-                  style={styles.inlineChip}
+                  style={[styles.inlineChip, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
                 >
                   <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
                     {item.originalText
@@ -365,7 +367,7 @@ export function VerseCard({
           accessibilityLabel={strings.card.forward}
         />
 
-        <View style={styles.percentBadge} accessibilityLabel={`${progressPct}%`}>
+        <View style={[styles.percentBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]} accessibilityLabel={`${progressPct}%`}>
           <Text style={[styles.percentBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>{progressPct}%</Text>
         </View>
       </View>
@@ -393,7 +395,7 @@ export function VerseCard({
           </View>
           <ScrollView contentContainerStyle={styles.modalScroll}>
             {hasParaphrase && (
-              <View style={[styles.modalSectionBox, { backgroundColor: palette.highlightBg }]}>
+              <View style={[styles.modalSectionBox, { borderLeftColor: palette.coral }]}>
                 <Text style={{ color: palette.coral, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>
                   {strings.shortCard.draftBadge} · {topicLabel}
                 </Text>
@@ -426,7 +428,7 @@ export function VerseCard({
             </Text>
 
             {item.originalText && (
-              <View style={[styles.originalModalBox, { backgroundColor: palette.surfaceElevated, borderColor: palette.border }]}>
+              <View style={[styles.originalModalBox, { borderTopColor: palette.border }]}>
                 <Text style={{ color: palette.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
                   {strings.card.originalLabel} · {originalEditionLabel}
                 </Text>
@@ -441,10 +443,10 @@ export function VerseCard({
                 setLongReadOpen(false);
                 onOpenStudy();
               }}
-              style={[styles.modalStudyCta, { backgroundColor: palette.coral }]}
+              style={[styles.modalStudyCta, getLiquidGlassButtonStyle('primary', palette.mode)]}
             >
-              <Ionicons name="book-outline" size={18} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>
+              <Ionicons name="book-outline" size={16} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
                 {strings.scrollUi.exploreDeeper}
               </Text>
             </Pressable>
@@ -476,7 +478,7 @@ function ShortsActionButton({
   onPress: () => void;
   accessibilityLabel: string;
 }) {
-  const size = compact ? 38 : 42;
+  const size = compact ? 36 : 40;
   return (
     <Pressable
       onPress={onPress}
@@ -488,14 +490,15 @@ function ShortsActionButton({
       <View
         style={[
           styles.shortsIconCircle,
+          getLiquidGlassButtonStyle('darkGlass', 'dark'),
           {
             width: size,
             height: size,
-            borderRadius: size / 2,
+            borderRadius: LIQUID_RADIUS,
           },
         ]}
       >
-        <Ionicons name={icon} size={compact ? 19 : 21} color={iconColor} />
+        <Ionicons name={icon} size={compact ? 18 : 20} color={iconColor} />
         {typeof badge === 'number' && badge > 0 && (
           <View style={[styles.badgeDot, { backgroundColor: badgeColor ?? '#C95B4B' }]}>
             <Text style={styles.badgeText}>{badge}</Text>
@@ -543,12 +546,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   counterBadge: {
-    backgroundColor: 'rgba(0, 0, 0, 0.44)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.85)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
   },
   counterBadgeText: {
     color: '#FFFFFF',
@@ -556,15 +556,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   draftBadge: {
-    backgroundColor: 'rgba(0, 0, 0, 0.44)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.85)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
   },
   draftBadgeText: {
-    color: 'rgba(255,255,255,0.88)',
+    color: 'rgba(255,255,255,0.9)',
     fontSize: 10,
     fontWeight: '600',
   },
@@ -606,16 +603,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: 4,
   },
   inlineChip: {
-    backgroundColor: 'rgba(0,0,0,0.44)',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.85)',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
   },
   inlineChipText: {
     color: '#FFFFFF',
@@ -646,9 +640,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   shortsIconCircle: {
-    backgroundColor: 'rgba(0, 0, 0, 0.44)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(0, 0, 0, 0.88)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -664,7 +655,7 @@ const styles = StyleSheet.create({
     right: -4,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 6,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
@@ -676,12 +667,9 @@ const styles = StyleSheet.create({
   },
   percentBadge: {
     marginTop: 2,
-    backgroundColor: 'rgba(0,0,0,0.44)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.85)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   percentBadgeText: {
     color: 'rgba(255,255,255,0.85)',
@@ -717,24 +705,26 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   modalSectionBox: {
-    padding: 16,
-    borderRadius: 16,
+    paddingLeft: 12,
+    paddingVertical: 4,
+    borderLeftWidth: 3,
   },
   modalVerseText: {
     fontWeight: '500',
   },
   originalModalBox: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   modalStudyCta: {
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 14,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: 4,
   },
 });

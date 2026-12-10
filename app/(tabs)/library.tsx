@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../../src/components/ScenicHeroCard';
 import { resolvePageArtwork, resolveWorkArtwork } from '../../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE } from '../../src/components/theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from '../../src/components/theme';
 import type { SearchResultItem } from '../../src/data/repository';
 import { useApp } from '../../src/features/app/AppProvider';
 import {
@@ -102,12 +102,12 @@ export default function LibraryScreen() {
       <View style={[styles.header, { borderBottomColor: palette.border }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={[styles.title, { color: palette.textPrimary }]}>{strings.library.title}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Pressable
               onPress={() => router.push('/saved')}
-              style={[styles.savedShortcutBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+              style={[styles.savedShortcutBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
             >
-              <Ionicons name="bookmark-outline" size={16} color={palette.coral} />
+              <Ionicons name="bookmark-outline" size={14} color={palette.coral} />
               <Text style={{ color: palette.textPrimary, fontSize: 12, fontWeight: '700' }}>
                 {strings.tabs.saved}
               </Text>
@@ -115,9 +115,9 @@ export default function LibraryScreen() {
             <Pressable
               onPress={() => router.push('/my')}
               accessibilityLabel={strings.tabs.my}
-              style={{ padding: 4 }}
+              style={[styles.profileBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
             >
-              <Ionicons name="person-circle-outline" size={28} color={palette.textPrimary} />
+              <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
             </Pressable>
           </View>
         </View>
@@ -145,7 +145,7 @@ export default function LibraryScreen() {
             {strings.library.searchCount(results.length)}
           </Text>
           {results.length === 0 ? (
-            <View style={[styles.emptyBox, { borderColor: palette.border, backgroundColor: palette.card }]}>
+            <View style={[styles.emptyBox, { borderBottomColor: palette.border }]}>
               <Text style={{ color: palette.textSecondary }}>{strings.library.noResults}</Text>
             </View>
           ) : (
@@ -156,7 +156,7 @@ export default function LibraryScreen() {
                   await selectWorkAndSegment(r.work.id, r.segment.id, 'sequential');
                   router.push('/(tabs)/scroll');
                 }}
-                style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}
+                style={[styles.listRow, { borderBottomColor: palette.border }]}
               >
                 <Text style={{ color: palette.coral, fontWeight: '700', fontSize: 13 }}>
                   {getLocalizedWorkTitle(r.work, appLanguage)} · {getLocalizedSourceRef(r.segment, appLanguage)}
@@ -186,7 +186,7 @@ export default function LibraryScreen() {
           />
 
           {primaryWork && (
-            <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={[styles.workHeaderBlock, { borderBottomColor: palette.border }]}>
               <View style={styles.workRow}>
                 <Image
                   source={resolveWorkArtwork(primaryWork.id).source}
@@ -203,7 +203,7 @@ export default function LibraryScreen() {
                     </Text>
                   )}
                 </View>
-                <View style={[styles.countBadge, { borderColor: palette.border, backgroundColor: palette.background }]}>
+                <View style={[styles.countBadge, { borderColor: palette.border }]}>
                   <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
                     {strings.library.unitLabel(primaryWork.totalSegments)}
                   </Text>
@@ -232,15 +232,15 @@ export default function LibraryScreen() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={secTitle}
-                style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}
+                style={[styles.listRow, { borderBottomColor: palette.border }]}
               >
                 <View style={styles.workRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.textPrimary, fontSize: 16, fontWeight: '700' }}>
+                    <Text style={{ color: palette.textPrimary, fontSize: 15, fontWeight: '700' }}>
                       {secTitle}
                     </Text>
                     {sec.sourceRef && (
-                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 3 }}>
+                      <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
                         {sec.sourceRef}
                       </Text>
                     )}
@@ -249,14 +249,14 @@ export default function LibraryScreen() {
                     <View
                       style={[
                         styles.countBadge,
-                        { borderColor: palette.border, backgroundColor: palette.background },
+                        { borderColor: palette.border },
                       ]}
                     >
                       <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
                         {strings.library.unitLabel(count)}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={20} color={palette.textSecondary} />
+                    <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
                   </View>
                 </View>
               </Pressable>
@@ -276,54 +276,51 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { padding: 16, gap: 10, borderBottomWidth: 1 },
+  header: { paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 20, fontWeight: '800' },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    minHeight: MIN_TOUCH_SIZE,
+    borderRadius: LIQUID_RADIUS,
+    paddingHorizontal: 10,
+    minHeight: 40,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 15 },
-  list: { padding: 16, gap: 12, paddingBottom: 32 },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-    minHeight: 38,
-    justifyContent: 'center',
+  searchInput: { flex: 1, fontSize: 14 },
+  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
+  workHeaderBlock: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  card: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    shadowColor: '#1F1D1A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+  listRow: {
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   savedShortcutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
   },
-  workRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  workThumb: { width: 52, height: 52, borderRadius: 12 },
+  profileBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  workRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  workThumb: { width: 48, height: 48, borderRadius: LIQUID_RADIUS },
   countBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   countBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  emptyBox: { padding: 24, borderRadius: 14, borderWidth: 1, alignItems: 'center' },
+  emptyBox: { paddingVertical: 24, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
 });

@@ -1,4 +1,4 @@
-import { Platform, type TextProps, type TextStyle } from 'react-native';
+import { Platform, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import type { FontScaleLevel } from '../domain/types';
 
 export interface ThemePalette {
@@ -60,7 +60,100 @@ export const FONT_SCALE_MAP: Record<FontScaleLevel, number> = {
   5: 34,
 };
 
-export const MIN_TOUCH_SIZE = 48;
+export const MIN_TOUCH_SIZE = 44;
+export const LIQUID_RADIUS = 9;
+
+export type LiquidGlassVariant = 'primary' | 'secondary' | 'darkGlass' | 'danger';
+
+export function getLiquidGlassButtonStyle(
+  variant: LiquidGlassVariant,
+  mode: 'light' | 'dark'
+): ViewStyle {
+  if (variant === 'primary') {
+    const base: ViewStyle = {
+      borderRadius: LIQUID_RADIUS,
+      borderWidth: 1,
+      borderColor: mode === 'dark' ? 'rgba(255, 200, 188, 0.42)' : 'rgba(255, 255, 255, 0.58)',
+      backgroundColor: mode === 'dark' ? 'rgba(223, 109, 92, 0.86)' : 'rgba(201, 91, 75, 0.88)',
+    };
+    if (Platform.OS === 'web') {
+      return {
+        ...base,
+        backgroundImage:
+          mode === 'dark'
+            ? 'linear-gradient(180deg, rgba(235, 130, 114, 0.88) 0%, rgba(196, 86, 70, 0.94) 100%)'
+            : 'linear-gradient(180deg, rgba(217, 113, 98, 0.88) 0%, rgba(186, 77, 62, 0.94) 100%)',
+        backdropFilter: 'blur(14px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(14px) saturate(160%)',
+        boxShadow:
+          'inset 0 1px 1px rgba(255,255,255,0.62), inset 0 -1px 2px rgba(90,20,10,0.18), 0 2px 8px rgba(180,70,55,0.22)',
+      } as unknown as ViewStyle;
+    }
+    return base;
+  }
+
+  if (variant === 'darkGlass') {
+    const base: ViewStyle = {
+      borderRadius: LIQUID_RADIUS,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.34)',
+      backgroundColor: 'rgba(20, 22, 20, 0.44)',
+    };
+    if (Platform.OS === 'web') {
+      return {
+        ...base,
+        backgroundImage:
+          'linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(18, 20, 18, 0.48) 100%)',
+        backdropFilter: 'blur(16px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(16px) saturate(165%)',
+        boxShadow:
+          'inset 0 1px 1px rgba(255,255,255,0.48), inset 0 -1px 2px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.22)',
+      } as unknown as ViewStyle;
+    }
+    return base;
+  }
+
+  if (variant === 'danger') {
+    const base: ViewStyle = {
+      borderRadius: LIQUID_RADIUS,
+      borderWidth: 1,
+      borderColor: mode === 'dark' ? 'rgba(227, 116, 99, 0.55)' : 'rgba(184, 68, 53, 0.45)',
+      backgroundColor: mode === 'dark' ? 'rgba(184, 68, 53, 0.16)' : 'rgba(184, 68, 53, 0.08)',
+    };
+    if (Platform.OS === 'web') {
+      return {
+        ...base,
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.45), 0 2px 6px rgba(184,68,53,0.1)',
+      } as unknown as ViewStyle;
+    }
+    return base;
+  }
+
+  const base: ViewStyle = {
+    borderRadius: LIQUID_RADIUS,
+    borderWidth: 1,
+    borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.68)',
+  };
+  if (Platform.OS === 'web') {
+    return {
+      ...base,
+      backgroundImage:
+        mode === 'dark'
+          ? 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%)'
+          : 'linear-gradient(180deg, rgba(255,255,255,0.84) 0%, rgba(240,236,228,0.56) 100%)',
+      backdropFilter: 'blur(14px) saturate(150%)',
+      WebkitBackdropFilter: 'blur(14px) saturate(150%)',
+      boxShadow:
+        mode === 'dark'
+          ? 'inset 0 1px 1px rgba(255,255,255,0.22), inset 0 -1px 1px rgba(0,0,0,0.25), 0 2px 6px rgba(0,0,0,0.22)'
+          : 'inset 0 1px 1px rgba(255,255,255,0.96), inset 0 -1px 2px rgba(0,0,0,0.07), 0 2px 6px rgba(31,29,26,0.08)',
+    } as unknown as ViewStyle;
+  }
+  return base;
+}
 
 export const KEEP_ALL_TEXT_STYLE: TextStyle = Platform.select({
   web: {

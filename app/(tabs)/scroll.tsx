@@ -20,7 +20,12 @@ import { StudyModal } from '../../src/components/StudyModal';
 import { VerseCard } from '../../src/components/VerseCard';
 import { ViralShareModal } from '../../src/components/ViralShareModal';
 import { resolvePageArtwork } from '../../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE, OUTLINED_WHITE_TEXT_STYLE } from '../../src/components/theme';
+import {
+  getLiquidGlassButtonStyle,
+  LIQUID_RADIUS,
+  MIN_TOUCH_SIZE,
+  OUTLINED_WHITE_TEXT_STYLE,
+} from '../../src/components/theme';
 import { TOPICS } from '../../src/domain/readingRules';
 import { useApp, type FeedItem } from '../../src/features/app/AppProvider';
 import {
@@ -395,8 +400,6 @@ export default function ScrollReaderScreen() {
   }
 
   const isDark = palette.mode === 'dark';
-  const pillBg = 'rgba(0, 0, 0, 0.44)';
-  const pillBorder = 'rgba(0, 0, 0, 0.85)';
   const currentWorkTitle = currentWork ? getLocalizedWorkTitle(currentWork, appLanguage) : '';
   const shortWorkTitle = currentWorkTitle.replace(/\s*\(.*\)/, '');
   const activeTopicDisplay = activeTopic ? getLocalizedTopicLabel(activeTopic, appLanguage) : null;
@@ -437,7 +440,7 @@ export default function ScrollReaderScreen() {
               onPress={() => setAppLanguage(appLanguage === 'ko' ? 'en' : 'ko')}
               accessibilityRole="button"
               accessibilityLabel={appLanguage === 'ko' ? 'Switch to English' : '한국어로 전환'}
-              style={[styles.pillBtn, styles.softShadow, { backgroundColor: pillBg, borderColor: pillBorder }]}
+              style={[styles.pillBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
             >
               <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
                 {strings.scrollUi.langBadge}
@@ -448,11 +451,11 @@ export default function ScrollReaderScreen() {
               onPress={() => updateThemeMode(isDark ? 'light' : 'dark')}
               accessibilityRole="button"
               accessibilityLabel={isDark ? strings.my.themeLight : strings.my.themeDark}
-              style={[styles.circleIconBtn, styles.softShadow, { backgroundColor: pillBg, borderColor: pillBorder }]}
+              style={[styles.circleIconBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
             >
               <Ionicons
                 name={isDark ? 'sunny-outline' : 'moon-outline'}
-                size={19}
+                size={17}
                 color="#FFFFFF"
               />
             </Pressable>
@@ -463,16 +466,12 @@ export default function ScrollReaderScreen() {
               accessibilityLabel={strings.artwork.scrollBackdropToggle}
               style={[
                 styles.circleIconBtn,
-                styles.softShadow,
-                {
-                  backgroundColor: settings.scrollBackdropEnabled ? palette.coral : pillBg,
-                  borderColor: settings.scrollBackdropEnabled ? palette.coral : pillBorder,
-                },
+                getLiquidGlassButtonStyle(settings.scrollBackdropEnabled ? 'primary' : 'darkGlass', 'dark'),
               ]}
             >
               <Ionicons
                 name="image-outline"
-                size={18}
+                size={16}
                 color="#FFFFFF"
               />
             </Pressable>
@@ -488,23 +487,22 @@ export default function ScrollReaderScreen() {
               accessibilityLabel={strings.scrollUi.pickerTitle}
               style={[
                 styles.selectorPill,
-                styles.softShadow,
-                { backgroundColor: pillBg, borderColor: pillBorder },
+                getLiquidGlassButtonStyle('darkGlass', 'dark'),
               ]}
             >
               <Text style={[styles.pillText, styles.selectorText, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
                 {selectorChipLabel}
               </Text>
-              <Ionicons name="chevron-down" size={16} color="#FFFFFF" />
+              <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/my')}
               accessibilityRole="button"
               accessibilityLabel={strings.tabs.my}
-              style={[styles.circleIconBtn, styles.softShadow, { backgroundColor: pillBg, borderColor: pillBorder }]}
+              style={[styles.circleIconBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
             >
-              <Ionicons name="person-circle-outline" size={23} color="#FFFFFF" />
+              <Ionicons name="person-circle-outline" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
@@ -514,15 +512,14 @@ export default function ScrollReaderScreen() {
           <View
             style={[
               styles.autoScrollPill,
-              styles.softShadow,
+              getLiquidGlassButtonStyle('darkGlass', 'dark'),
               {
-                top: Math.max(insets.top, 10) + 90,
-                backgroundColor: 'rgba(18, 20, 18, 0.78)',
+                top: Math.max(insets.top, 10) + 84,
                 borderColor: 'rgba(152, 232, 185, 0.5)',
               },
             ]}
           >
-            <Ionicons name="flower" size={16} color="#98E8B9" />
+            <Ionicons name="flower" size={15} color="#98E8B9" />
             <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
               {strings.autoScroll.runningBadge}
               {autoCfg.durationMinutes > 0
@@ -539,7 +536,7 @@ export default function ScrollReaderScreen() {
               hitSlop={8}
               style={styles.zenReenterChip}
             >
-              <Ionicons name="eye-off-outline" size={13} color="#FFFFFF" />
+              <Ionicons name="eye-off-outline" size={12} color="#FFFFFF" />
               <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
                 {strings.autoScroll.hideControlsBtn}
               </Text>
@@ -550,7 +547,7 @@ export default function ScrollReaderScreen() {
               accessibilityLabel={strings.autoScroll.modalTitle}
               hitSlop={8}
             >
-              <Ionicons name="settings-outline" size={16} color="#FFFFFF" />
+              <Ionicons name="settings-outline" size={15} color="#FFFFFF" />
             </Pressable>
             <Pressable
               onPress={stopAutoScroll}
@@ -634,9 +631,9 @@ export default function ScrollReaderScreen() {
                     onPress={() => router.push('/(tabs)/library')}
                     accessibilityRole="button"
                     accessibilityLabel={strings.home.chooseNext}
-                    style={[styles.endBtn, { backgroundColor: palette.primary }]}
+                    style={[styles.endBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                   >
-                    <Text style={{ color: palette.textOnPrimary, fontWeight: '700' }}>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                       {strings.home.chooseNext}
                     </Text>
                   </Pressable>
@@ -766,10 +763,7 @@ export default function ScrollReaderScreen() {
                     onPress={() => setPickerTab(pt.id)}
                     style={[
                       styles.pickerTabChip,
-                      {
-                        backgroundColor: active ? palette.coral : palette.background,
-                        borderColor: active ? palette.coral : palette.border,
-                      },
+                      getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
                     ]}
                   >
                     <Text
@@ -807,10 +801,8 @@ export default function ScrollReaderScreen() {
                       }}
                       style={[
                         styles.pickerTabChip,
-                        {
-                          backgroundColor: activeSec ? palette.coral : palette.background,
-                          borderColor: activeSec ? palette.coral : palette.border,
-                        },
+                        { flex: 0, paddingHorizontal: 10 },
+                        getLiquidGlassButtonStyle(activeSec ? 'primary' : 'secondary', palette.mode),
                       ]}
                     >
                       <Text
@@ -828,7 +820,7 @@ export default function ScrollReaderScreen() {
               </ScrollView>
             )}
 
-            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ paddingBottom: 12 }}>
               {pickerTab === 'chapter' &&
                 feedItems.map((fi, idx) => {
                   const selected = idx === currentSegmentIndex;
@@ -842,7 +834,7 @@ export default function ScrollReaderScreen() {
                       style={[
                         styles.sheetRow,
                         {
-                          borderColor: selected ? palette.coral : palette.border,
+                          borderBottomColor: palette.border,
                           backgroundColor: selected ? palette.highlightBg : 'transparent',
                         },
                       ]}
@@ -868,7 +860,7 @@ export default function ScrollReaderScreen() {
                       style={[
                         styles.sheetRow,
                         {
-                          borderColor: selected ? palette.coral : palette.border,
+                          borderBottomColor: palette.border,
                           backgroundColor: selected ? palette.highlightBg : 'transparent',
                         },
                       ]}
@@ -902,7 +894,7 @@ export default function ScrollReaderScreen() {
                       style={[
                         styles.sheetRow,
                         {
-                          borderColor: selected ? palette.coral : palette.border,
+                          borderBottomColor: palette.border,
                           backgroundColor: selected ? palette.highlightBg : 'transparent',
                         },
                       ]}
@@ -933,7 +925,7 @@ export default function ScrollReaderScreen() {
                       style={[
                         styles.sheetRow,
                         {
-                          borderColor: selected ? palette.coral : palette.border,
+                          borderBottomColor: palette.border,
                           backgroundColor: selected ? palette.highlightBg : 'transparent',
                         },
                       ]}
@@ -1007,10 +999,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pillBtn: {
-    paddingHorizontal: 11,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+    paddingHorizontal: 9,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1018,46 +1009,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+    paddingHorizontal: 9,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     flexShrink: 1,
     maxWidth: 132,
   },
   pillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   selectorText: {
     flexShrink: 1,
   },
   circleIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  softShadow: {
-    shadowColor: '#1F1D1A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
   floatingBanner: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     zIndex: 25,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: LIQUID_RADIUS,
     gap: 8,
   },
   autoScrollPill: {
@@ -1066,26 +1048,25 @@ const styles = StyleSheet.create({
     zIndex: 24,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    gap: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
+    gap: 6,
   },
   autoStopChip: {
-    backgroundColor: 'rgba(224, 92, 74, 0.85)',
-    paddingHorizontal: 8,
+    backgroundColor: 'rgba(224, 92, 74, 0.88)',
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 999,
+    borderRadius: 6,
   },
   zenReenterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 999,
+    borderRadius: 6,
   },
   immersiveTapOverlay: {
     position: 'absolute',
@@ -1119,9 +1100,10 @@ const styles = StyleSheet.create({
   },
   endBtn: {
     marginTop: 8,
-    minHeight: MIN_TOUCH_SIZE,
-    paddingHorizontal: 22,
-    borderRadius: 24,
+    minHeight: 38,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1131,14 +1113,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   bottomSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderWidth: 1,
-    padding: 20,
+    padding: 16,
     maxWidth: 500,
     width: '100%',
     alignSelf: 'center',
-    gap: 12,
+    gap: 10,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -1161,9 +1143,9 @@ const styles = StyleSheet.create({
   },
   pickerTabChip: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1171,9 +1153,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: MIN_TOUCH_SIZE,
   },
   backdropLayer: {

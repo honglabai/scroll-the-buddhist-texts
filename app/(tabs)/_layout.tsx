@@ -2,7 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter, useSegments } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { OUTLINED_WHITE_TEXT_STYLE } from '../../src/components/theme';
+import {
+  getLiquidGlassButtonStyle,
+  LIQUID_RADIUS,
+  OUTLINED_WHITE_TEXT_STYLE,
+} from '../../src/components/theme';
 import { useApp } from '../../src/features/app/AppProvider';
 
 const ICON_OUTLINE_WEB =
@@ -123,22 +127,15 @@ export default function TabLayout() {
             <View
               style={[
                 styles.scrollCircle,
+                getLiquidGlassButtonStyle(autoScrollRunning ? 'primary' : 'darkGlass', isDark ? 'dark' : 'light'),
                 {
-                  backgroundColor: autoScrollRunning
-                    ? palette.coral
-                    : onScrollTab
-                      ? 'rgba(20, 22, 20, 0.72)'
-                      : isDark
-                        ? '#3A3E3B'
-                        : '#5D5A54',
-                  borderWidth: onScrollTab ? 1.5 : 0,
-                  borderColor: autoScrollRunning ? '#98E8B9' : 'rgba(255,255,255,0.6)',
+                  borderColor: autoScrollRunning ? '#98E8B9' : 'rgba(255,255,255,0.45)',
                 },
               ]}
             >
               <Ionicons
                 name={autoScrollRunning ? 'pause' : 'flower-outline'}
-                size={16}
+                size={15}
                 color="#FFFFFF"
               />
             </View>
@@ -154,16 +151,10 @@ export default function TabLayout() {
             <View
               style={[
                 styles.scrollCircle,
-                {
-                  backgroundColor: focused
-                    ? palette.coral
-                    : isDark
-                      ? '#3A3E3B'
-                      : '#6E6B65',
-                },
+                getLiquidGlassButtonStyle(focused ? 'primary' : 'darkGlass', isDark ? 'dark' : 'light'),
               ]}
             >
-              <Ionicons name="chevron-up" size={18} color="#FFFFFF" />
+              <Ionicons name="chevron-up" size={17} color="#FFFFFF" />
             </View>
           ),
         }}
@@ -190,9 +181,9 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   scrollCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },

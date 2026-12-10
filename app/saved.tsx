@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../src/components/ScenicHeroCard';
 import { resolvePageArtwork } from '../src/components/pageArtworks';
-import { MIN_TOUCH_SIZE } from '../src/components/theme';
+import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from '../src/components/theme';
 import { useApp } from '../src/features/app/AppProvider';
 
 interface SegmentSummary {
@@ -96,18 +96,18 @@ export default function SavedScreen() {
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.push('/(tabs)'))}
             accessibilityRole="button"
-            style={[styles.backBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+            style={[styles.backBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
           >
-            <Ionicons name="arrow-back" size={20} color={palette.textPrimary} />
+            <Ionicons name="arrow-back" size={18} color={palette.textPrimary} />
           </Pressable>
           <Text style={[styles.title, { color: palette.textPrimary }]}>{strings.saved.title}</Text>
           <Pressable
             onPress={() => router.push('/my')}
             accessibilityRole="button"
             accessibilityLabel={strings.tabs.my}
-            style={[styles.backBtn, { backgroundColor: palette.card, borderColor: palette.border }]}
+            style={[styles.backBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
           >
-            <Ionicons name="person-circle-outline" size={22} color={palette.textPrimary} />
+            <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
           </Pressable>
         </View>
         <View style={styles.segmentRow}>
@@ -115,13 +115,10 @@ export default function SavedScreen() {
             onPress={() => setTab('bookmarks')}
             style={[
               styles.segBtn,
-              {
-                backgroundColor: tab === 'bookmarks' ? palette.coral : palette.card,
-                borderColor: tab === 'bookmarks' ? palette.coral : palette.border,
-              },
+              getLiquidGlassButtonStyle(tab === 'bookmarks' ? 'primary' : 'secondary', palette.mode),
             ]}
           >
-            <Text style={{ color: tab === 'bookmarks' ? '#FFFFFF' : palette.textPrimary, fontWeight: '700' }}>
+            <Text style={{ color: tab === 'bookmarks' ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
               {strings.saved.bookmarksTab(bookmarks.length)}
             </Text>
           </Pressable>
@@ -129,13 +126,10 @@ export default function SavedScreen() {
             onPress={() => setTab('notes')}
             style={[
               styles.segBtn,
-              {
-                backgroundColor: tab === 'notes' ? palette.coral : palette.card,
-                borderColor: tab === 'notes' ? palette.coral : palette.border,
-              },
+              getLiquidGlassButtonStyle(tab === 'notes' ? 'primary' : 'secondary', palette.mode),
             ]}
           >
-            <Text style={{ color: tab === 'notes' ? '#FFFFFF' : palette.textPrimary, fontWeight: '700' }}>
+            <Text style={{ color: tab === 'notes' ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
               {strings.saved.notesTab(notes.length)}
             </Text>
           </Pressable>
@@ -158,7 +152,7 @@ export default function SavedScreen() {
         {tab === 'bookmarks' ? (
           <>
             {folders.length > 1 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingTop: 10 }}>
                 {folders.map((folder) => {
                   const active = selectedFolder === folder;
                   return (
@@ -167,10 +161,7 @@ export default function SavedScreen() {
                       onPress={() => setSelectedFolder(folder)}
                       style={[
                         styles.folderChip,
-                        {
-                          backgroundColor: active ? palette.coral : palette.card,
-                          borderColor: active ? palette.coral : palette.border,
-                        },
+                        getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
                       ]}
                     >
                       <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontSize: 12, fontWeight: '600' }}>
@@ -183,9 +174,9 @@ export default function SavedScreen() {
             )}
 
             {visibleBookmarks.length === 0 ? (
-              <View style={[styles.emptyBox, { borderColor: palette.border, backgroundColor: palette.card }]}>
-                <Ionicons name="heart-outline" size={32} color={palette.coral} />
-                <Text style={{ color: palette.textSecondary, marginTop: 8, textAlign: 'center' }}>
+              <View style={[styles.emptyBox, { borderBottomColor: palette.border }]}>
+                <Ionicons name="heart-outline" size={28} color={palette.coral} />
+                <Text style={{ color: palette.textSecondary, marginTop: 8, textAlign: 'center', fontSize: 13 }}>
                   {strings.saved.emptyBookmarks}
                 </Text>
               </View>
@@ -193,7 +184,7 @@ export default function SavedScreen() {
               visibleBookmarks.map((bm) => {
                 const summary = summaries[bm.segmentId];
                 return (
-                  <View key={bm.segmentId} style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                  <View key={bm.segmentId} style={[styles.sectionRow, { borderBottomColor: palette.border }]}>
                     <View style={styles.rowBetween}>
                       <Text style={{ color: palette.textPrimary, fontWeight: '700', flex: 1 }}>
                         {summary ? `${summary.workTitle} · ${summary.sourceRef}` : bm.segmentId}
@@ -203,7 +194,7 @@ export default function SavedScreen() {
                         accessibilityLabel={strings.noteModal.del}
                         style={styles.iconBtn}
                       >
-                        <Ionicons name="trash-outline" size={20} color={palette.danger} />
+                        <Ionicons name="trash-outline" size={18} color={palette.danger} />
                       </Pressable>
                     </View>
                     {summary?.previewText ? (
@@ -216,9 +207,9 @@ export default function SavedScreen() {
                     </Text>
                     <Pressable
                       onPress={() => jumpToVerse(bm.segmentId)}
-                      style={[styles.jumpBtn, { borderColor: palette.coral }]}
+                      style={[styles.jumpBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
                     >
-                      <Text style={{ color: palette.coral, fontWeight: '700' }}>
+                      <Text style={{ color: palette.coral, fontWeight: '700', fontSize: 12 }}>
                         {strings.saved.jumpToVerse}
                       </Text>
                     </Pressable>
@@ -228,9 +219,9 @@ export default function SavedScreen() {
             )}
           </>
         ) : notes.length === 0 ? (
-          <View style={[styles.emptyBox, { borderColor: palette.border, backgroundColor: palette.card }]}>
-            <Ionicons name="create-outline" size={32} color={palette.coral} />
-            <Text style={{ color: palette.textSecondary, marginTop: 8, textAlign: 'center' }}>
+          <View style={[styles.emptyBox, { borderBottomColor: palette.border }]}>
+            <Ionicons name="create-outline" size={28} color={palette.coral} />
+            <Text style={{ color: palette.textSecondary, marginTop: 8, textAlign: 'center', fontSize: 13 }}>
               {strings.saved.emptyNotes}
             </Text>
           </View>
@@ -239,7 +230,7 @@ export default function SavedScreen() {
             const summary = summaries[n.segmentId];
             const isEditing = editingNoteId === n.id;
             return (
-              <View key={n.id} style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
+              <View key={n.id} style={[styles.sectionRow, { borderBottomColor: palette.border }]}>
                 <View style={styles.rowBetween}>
                   <Text style={{ color: palette.textPrimary, fontWeight: '700', fontSize: 13, flex: 1 }}>
                     {summary ? `${summary.workTitle} · ${summary.sourceRef}` : n.segmentId}
@@ -282,9 +273,9 @@ export default function SavedScreen() {
                         await saveNote(n.segmentId, editBody, n.tags, n.id);
                         setEditingNoteId(null);
                       }}
-                      style={[styles.jumpBtn, { borderColor: palette.coral }]}
+                      style={[styles.jumpBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                     >
-                      <Text style={{ color: palette.coral, fontWeight: '700' }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>
                         {strings.saved.saveEdit}
                       </Text>
                     </Pressable>
@@ -323,62 +314,54 @@ export default function SavedScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { padding: 18, gap: 12, borderBottomWidth: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  header: { paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: 20, fontWeight: '800', flex: 1, textAlign: 'center' },
-  segmentRow: { flexDirection: 'row', gap: 8 },
+  title: { fontSize: 19, fontWeight: '800', flex: 1, textAlign: 'center' },
+  segmentRow: { flexDirection: 'row', gap: 6 },
   segBtn: {
     flex: 1,
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 14,
-    borderWidth: 1,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
   folderChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
+    minHeight: 32,
     justifyContent: 'center',
   },
-  list: { padding: 18, gap: 12, paddingBottom: 32 },
-  emptyBox: { padding: 28, borderRadius: 20, borderWidth: 1, alignItems: 'center' },
-  card: {
-    padding: 18,
-    borderRadius: 20,
-    borderWidth: 1,
+  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
+  emptyBox: { paddingVertical: 28, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  sectionRow: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  iconBtn: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   editInput: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: LIQUID_RADIUS,
     padding: 10,
     minHeight: 80,
     textAlignVertical: 'top',
   },
   jumpBtn: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: LIQUID_RADIUS,
+    marginTop: 2,
   },
 });

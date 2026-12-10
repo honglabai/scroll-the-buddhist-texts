@@ -27,7 +27,12 @@ import {
   getLocalizedWorkTitle,
 } from '../i18n/strings';
 import { AIStudyService } from '../services/aiStudyService';
-import { KEEP_ALL_TEXT_STYLE, MIN_TOUCH_SIZE } from './theme';
+import {
+  getLiquidGlassButtonStyle,
+  KEEP_ALL_TEXT_STYLE,
+  LIQUID_RADIUS,
+  MIN_TOUCH_SIZE,
+} from './theme';
 
 type StudyTab = 'easy' | 'context' | 'terms' | 'related' | 'practice' | 'ai';
 
@@ -152,7 +157,7 @@ export function StudyModal({
   const renderAnnotationList = (items: Annotation[]) => {
     if (items.length === 0) {
       return (
-        <View style={[styles.emptyBox, { borderColor: palette.border }]}>
+        <View style={[styles.emptyBox, { borderBottomColor: palette.border }]}>
           <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
             {strings.study.emptyAnnotations}
           </Text>
@@ -162,7 +167,7 @@ export function StudyModal({
     return items.map((ann) => {
       const loc = getLocalizedAnnotation(ann, appLanguage);
       return (
-        <View key={ann.id} style={[styles.block, { backgroundColor: palette.card, borderColor: palette.border }]}>
+        <View key={ann.id} style={[styles.block, { borderBottomColor: palette.border }]}>
           {loc.title && <Text style={[styles.blockTitle, { color: palette.primary }]}>{loc.title}</Text>}
           <Text style={[styles.blockBody, { color: palette.textPrimary }]}>{loc.body}</Text>
           {loc.uncertaintyNote && (
@@ -203,7 +208,7 @@ export function StudyModal({
         </View>
 
         {/* Original Verse Quote */}
-        <View style={[styles.quoteBox, { backgroundColor: palette.card, borderColor: palette.border }]}>
+        <View style={[styles.quoteBox, { borderBottomColor: palette.border }]}>
           <Text style={[styles.quoteLabel, { color: palette.textSecondary }]}>
             {strings.study.bodyLabel} ({editionLabel})
           </Text>
@@ -224,13 +229,10 @@ export function StudyModal({
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.tabChip,
-                  {
-                    backgroundColor: active ? palette.primary : palette.card,
-                    borderColor: palette.border,
-                  },
+                  getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
                 ]}
               >
-                <Text style={{ color: active ? palette.textOnPrimary : palette.textPrimary, fontWeight: '600', fontSize: 13 }}>
+                <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '600', fontSize: 12 }}>
                   {t.label}
                 </Text>
               </Pressable>
@@ -248,7 +250,7 @@ export function StudyModal({
               {tab === 'terms' && (
                 <View style={{ gap: 12 }}>
                   {original && (
-                    <View style={[styles.block, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                    <View style={[styles.block, { borderBottomColor: palette.border }]}>
                       <Text style={[styles.blockTitle, { color: palette.primary }]}>
                         {strings.study.originalTitle} ({getLocalizedEditionLabel(original.edition, appLanguage)})
                       </Text>
@@ -280,7 +282,7 @@ export function StudyModal({
                           }}
                           accessibilityRole="button"
                           accessibilityLabel={locLink.targetTitle}
-                          style={[styles.block, { backgroundColor: palette.card, borderColor: palette.border }]}
+                          style={[styles.block, { borderBottomColor: palette.border }]}
                         >
                           <Text style={[styles.linkBadge, { color: palette.accent }]}>
                             {link.type === 'parallel_sutta'
@@ -333,15 +335,15 @@ export function StudyModal({
                         onPress={runAIStudy}
                         accessibilityRole="button"
                         accessibilityLabel={strings.study.aiRun}
-                        style={[styles.primaryBtn, { backgroundColor: palette.primary }]}
+                        style={[styles.primaryBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                       >
-                        <Text style={{ color: palette.textOnPrimary, fontWeight: '700' }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                           {aiLoading ? strings.study.aiRunning : strings.study.aiRun}
                         </Text>
                       </Pressable>
                       {aiError && <Text style={{ color: palette.danger, fontSize: 13 }}>{aiError}</Text>}
                       {aiResponse && (
-                        <View style={[styles.block, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                        <View style={[styles.block, { borderBottomColor: palette.border }]}>
                           <Text style={[styles.linkBadge, { color: palette.accent }]}>
                             {aiResponse.isMocked ? strings.study.aiBadgeMock : strings.study.aiBadge}
                           </Text>
@@ -428,53 +430,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quoteBox: {
-    margin: 16,
-    marginBottom: 8,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   quoteLabel: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
-  quoteText: { ...KEEP_ALL_TEXT_STYLE, fontSize: 16, lineHeight: 24, fontWeight: '500' },
-  tabBar: { maxHeight: 52 },
-  tabBarContent: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
+  quoteText: { ...KEEP_ALL_TEXT_STYLE, fontSize: 15, lineHeight: 23, fontWeight: '500' },
+  tabBar: { maxHeight: 46 },
+  tabBarContent: { paddingHorizontal: 16, gap: 6, alignItems: 'center' },
   tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: LIQUID_RADIUS,
+    minHeight: 34,
     justifyContent: 'center',
   },
-  content: { padding: 16, gap: 12, paddingBottom: 40 },
+  content: { paddingHorizontal: 16, paddingBottom: 40 },
   block: {
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
   blockTitle: { fontSize: 15, fontWeight: '700' },
-  blockBody: { ...KEEP_ALL_TEXT_STYLE, fontSize: 15, lineHeight: 23 },
+  blockBody: { ...KEEP_ALL_TEXT_STYLE, fontSize: 14, lineHeight: 22 },
   uncertainty: { fontSize: 12, lineHeight: 18 },
   sourceLabel: { fontSize: 12 },
   linkBadge: { fontSize: 12, fontWeight: '700' },
   emptyBox: {
-    padding: 24,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingVertical: 24,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   emptyText: { fontSize: 14 },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: LIQUID_RADIUS,
+    padding: 10,
     fontSize: 14,
-    minHeight: MIN_TOUCH_SIZE,
+    minHeight: 40,
   },
   primaryBtn: {
-    minHeight: MIN_TOUCH_SIZE,
-    borderRadius: 12,
+    minHeight: 38,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
