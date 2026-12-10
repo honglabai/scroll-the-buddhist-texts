@@ -26,6 +26,7 @@ import {
   MIN_TOUCH_SIZE,
   OUTLINED_WHITE_TEXT_STYLE,
 } from '../../src/components/theme';
+import { MeditationDeck } from '../../src/domain/meditationSession';
 import { TOPICS } from '../../src/domain/readingRules';
 import { useApp, type FeedItem } from '../../src/features/app/AppProvider';
 import {
@@ -96,7 +97,28 @@ export default function ScrollReaderScreen() {
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
-  const visitedRandomRef = useRef<Set<number>>(new Set());
+  const meditationDeckRef = useRef<MeditationDeck | null>(null);
+  const meditationActiveRef = useRef(false);
+  const feedHeightRef = useRef(feedHeight);
+  const programmaticJumpLockUntilRef = useRef(0);
+  const lastMeditationSegmentRef = useRef<string | null>(null);
+
+  const currentSegmentIndexRef = useRef(currentSegmentIndex);
+  useEffect(() => {
+    currentSegmentIndexRef.current = currentSegmentIndex;
+  }, [currentSegmentIndex]);
+
+  useEffect(() => {
+    const prevHeight = feedHeightRef.current;
+    feedHeightRef.current = feedHeight;
+    if (prevHeight !== feedHeight && feedItems.length > 0 && currentSegmentIndexRef.current > 0) {
+      programmaticJumpLockUntilRef.current = Date.now() + 350;
+      flatListRef.current?.scrollToOffset({
+        offset: currentSegmentIndexRef.current * feedHeight,
+        animated: false,
+      });
+    }
+  }, [feedHeight, feedItems.length]);
 
   const autoCfg = settings.autoScroll ?? {
     configured: false,
@@ -108,24 +130,6 @@ export default function ScrollReaderScreen() {
     loopAtEnd: true,
     randomOrder: true,
   };
-
-  const pickNextRandomIndex = useCallback((currentIdx: number, total: number): number => {
-    if (total <= 1) return 0;
-    const visited = visitedRandomRef.current;
-    visited.add(currentIdx);
-    if (visited.size >= total) {
-      visited.clear();
-      visited.add(currentIdx);
-    }
-    const candidates: number[] = [];
-    for (let i = 0; i < total; i++) {
-      if (!visited.has(i)) candidates.push(i);
-    }
-    const pool = candidates.length > 0 ? candidates : [0];
-    const picked = pool[Math.floor(Math.random() * pool.length)];
-    visited.add(picked);
-    return picked;
-  }, []);
 
   useEffect(() => bgmController.subscribe(setBgmEnabled), []);
 
@@ -182,13 +186,17 @@ export default function ScrollReaderScreen() {
     clearTargetSegment();
   }, [targetSegmentId, feedItems, reduceMotionEffective, clearTargetSegment]);
 
-  // Auto-Scroll: Wake Lock and BGM sync
+  // Auto-Scroll: Wake Lock, BGM sync, and fresh non-repeating session deck lifecycle
   useEffect(() => {
+    meditationActiveRef.current = autoScrollRunning;
     if (!autoScrollRunning) {
       if (autoScrollTimerRef.current) {
         clearTimeout(autoScrollTimerRef.current);
         autoScrollTimerRef.current = null;
       }
+      meditationDeckRef.current = null;
+      lastMeditationSegmentRef.current = null;
+      programmaticJumpLockUntilRef.current = 0;
       void wakeLockController.release();
       void stopTts();
       return;
@@ -218,56 +226,78 @@ export default function ScrollReaderScreen() {
     };
   }, [autoScrollRunning, autoCfg.durationMinutes, stopAutoScroll, strings.autoScroll.finishedNotice]);
 
-  // Auto-Scroll: Per-card narration + delay + advance loop
+  // Auto-Scroll: Per-card narration + delay + non-repeating advance loop
   useEffect(() => {
-    if (autoScrollTimerRef.current) {
-      clearTimeout(autoScrollTimerRef.current);
-      autoScrollTimerRef.current = null;
-    }
     if (!autoScrollRunning || !screenFocusedRef.current || feedItems.length === 0) {
+      if (autoScrollTimerRef.current) {
+        clearTimeout(autoScrollTimerRef.current);
+        autoScrollTimerRef.current = null;
+      }
       return;
     }
     const item = feedItems[currentSegmentIndex];
     if (!item) return;
 
-    let cancelled = false;
+    // Avoid restarting the exact same card if an unrelated UI state changed while staying on it
+    if (lastMeditationSegmentRef.current === item.segment.id && autoScrollTimerRef.current) {
+      return;
+    }
+
+    if (autoScrollTimerRef.current) {
+      clearTimeout(autoScrollTimerRef.current);
+      autoScrollTimerRef.current = null;
+    }
+
     const useRandom = autoCfg.randomOrder !== false;
-    const nextPlannedIndex =
-      useRandom && feedItems.length > 1
-        ? pickNextRandomIndex(currentSegmentIndex, feedItems.length)
-        : currentSegmentIndex < feedItems.length - 1
-          ? currentSegmentIndex + 1
-          : autoCfg.loopAtEnd && feedItems.length > 0
-            ? 0
-            : -1;
+    if (!meditationDeckRef.current) {
+      meditationDeckRef.current = new MeditationDeck(
+        feedItems.map((fi) => fi.segment.id),
+        item.segment.id,
+        useRandom
+      );
+    } else {
+      meditationDeckRef.current.markSeen(item.segment.id);
+    }
+    lastMeditationSegmentRef.current = item.segment.id;
+
+    let cancelled = false;
+    const deck = meditationDeckRef.current;
+    const upcomingSegmentId = deck.peekNext();
 
     const advanceNext = () => {
       if (cancelled) return;
-      if (nextPlannedIndex >= 0) {
-        if (useRandom) {
-          flatListRef.current?.scrollToOffset({
-            offset: nextPlannedIndex * feedHeight,
-            animated: false,
-          });
-          const nextItem = feedItems[nextPlannedIndex];
-          if (nextItem) {
-            onSegmentFocused(nextItem.segment.id, nextPlannedIndex);
-          }
-        } else {
-          flatListRef.current?.scrollToIndex({
-            index: nextPlannedIndex,
-            animated: !reduceMotionEffective,
-          });
-        }
-      } else {
+      const nextSegId = deck.consumeNext();
+      if (!nextSegId) {
+        // Every unique card in this feed has been shown once; end cleanly without repeating
         stopAutoScroll();
         setNoticeBanner(strings.autoScroll.finishedNotice);
+        return;
+      }
+      const nextIdx = feedItems.findIndex((fi) => fi.segment.id === nextSegId);
+      if (nextIdx < 0) {
+        stopAutoScroll();
+        setNoticeBanner(strings.autoScroll.finishedNotice);
+        return;
+      }
+      programmaticJumpLockUntilRef.current = Date.now() + 500;
+      if (useRandom) {
+        flatListRef.current?.scrollToOffset({
+          offset: nextIdx * feedHeightRef.current,
+          animated: false,
+        });
+        onSegmentFocused(nextSegId, nextIdx);
+      } else {
+        flatListRef.current?.scrollToIndex({
+          index: nextIdx,
+          animated: !reduceMotionEffective,
+        });
+        onSegmentFocused(nextSegId, nextIdx);
       }
     };
 
     if (autoCfg.readAloud) {
-      if (nextPlannedIndex >= 0 && feedItems[nextPlannedIndex]) {
-        void preloadStudioAudio(feedItems[nextPlannedIndex].segment.id);
+      if (upcomingSegmentId) {
+        void preloadStudioAudio(upcomingSegmentId);
       }
 
       const quoteText =
@@ -317,10 +347,7 @@ export default function ScrollReaderScreen() {
     autoCfg.readAloud,
     autoCfg.postTtsDelaySec,
     autoCfg.noTtsDelaySec,
-    autoCfg.loopAtEnd,
     autoCfg.randomOrder,
-    pickNextRandomIndex,
-    feedHeight,
     onSegmentFocused,
     appLanguage,
     settings.ttsRate,
@@ -349,7 +376,19 @@ export default function ScrollReaderScreen() {
     ({ viewableItems }: { viewableItems: { index?: number | null; item: unknown }[] }) => {
       const first = viewableItems[0];
       if (!first || typeof first.index !== 'number') return;
+      // Ignore stale scroll settlement echoes right after a programmatic meditation jump
+      if (meditationActiveRef.current && Date.now() < programmaticJumpLockUntilRef.current) {
+        return;
+      }
       const item = first.item as FeedItem;
+      // During active meditation, ignore scroll callbacks that try to bounce back to an already-seen card
+      if (
+        meditationActiveRef.current &&
+        meditationDeckRef.current?.hasSeen(item.segment.id) &&
+        lastMeditationSegmentRef.current !== item.segment.id
+      ) {
+        return;
+      }
       onSegmentFocusedRef.current(item.segment.id, first.index);
     },
     []
