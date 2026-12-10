@@ -3,6 +3,8 @@ import { bgmController } from '../src/services/bgmService';
 import {
   buildFfmpegMasteringFilters,
   buildGcpTtsRequestBody,
+  CHARON_MASTERING_PRESETS,
+  CHIRP3_EN_AUDITION_VOICES,
   GCP_TTS_DEFAULT_VOICE,
   GCP_TTS_NEURAL2_VOICE,
   isChirp3HdVoice,
@@ -122,5 +124,22 @@ describe('TTS Deep Baritone Voice Engine & BGM Ducking', () => {
     expect(clear.some((f) => f.includes('f=850'))).toBe(true);
     expect(clear.some((f) => f.includes('f=3000'))).toBe(true);
     expect(clear.some((f) => f.startsWith('lowpass='))).toBe(false);
+  });
+
+  test('English Chirp3-HD audition roster and en-algieba-smooth preset produce valid en-US payload', () => {
+    expect(CHIRP3_EN_AUDITION_VOICES.length).toBeGreaterThanOrEqual(6);
+    const preset = CHARON_MASTERING_PRESETS['en-algieba-smooth'];
+    expect(preset.voice).toBe('en-US-Chirp3-HD-Algieba');
+    expect(preset.softness).toBe('clear');
+
+    const payload = buildGcpTtsRequestBody({
+      text: 'To step free of suffering, first examine the causes that lead into it.',
+      voiceName: preset.voice!,
+      speakingRate: preset.speakingRate,
+    });
+    expect(payload.voice.languageCode).toBe('en-US');
+    expect(payload.voice.name).toBe('en-US-Chirp3-HD-Algieba');
+    expect(payload.audioConfig.pitch).toBeUndefined();
+    expect(payload.audioConfig.speakingRate).toBe(0.78);
   });
 });

@@ -100,43 +100,59 @@ const TTS_BASE_URL =
     ? process.env.EXPO_PUBLIC_TTS_BASE_URL.replace(/\/$/, '')
     : '') || '/audio/tts';
 
-let manifestFilesCache: Set<string> | null = null;
-let manifestLoadPromise: Promise<Set<string>> | null = null;
+const manifestFilesCacheByLang = new Map<'ko' | 'en', Set<string>>();
+const manifestLoadPromiseByLang = new Map<'ko' | 'en', Promise<Set<string>>>();
 
-async function loadStudioManifest(): Promise<Set<string>> {
-  if (manifestFilesCache) return manifestFilesCache;
-  if (manifestLoadPromise) return manifestLoadPromise;
+function getStudioLangBaseUrl(lang: 'ko' | 'en'): string {
+  return lang === 'en' ? `${TTS_BASE_URL}/en` : TTS_BASE_URL;
+}
 
-  manifestLoadPromise = (async () => {
+async function loadStudioManifest(lang: 'ko' | 'en' = 'ko'): Promise<Set<string>> {
+  const cached = manifestFilesCacheByLang.get(lang);
+  if (cached) return cached;
+  const inflight = manifestLoadPromiseByLang.get(lang);
+  if (inflight) return inflight;
+
+  const baseUrl = getStudioLangBaseUrl(lang);
+  const promise = (async () => {
     try {
-      const res = await fetch(`${TTS_BASE_URL}/manifest.json`, { cache: 'no-cache' });
+      const res = await fetch(`${baseUrl}/manifest.json`, { cache: 'no-cache' });
       if (!res.ok) {
-        manifestFilesCache = new Set();
-        return manifestFilesCache;
+        const empty = new Set<string>();
+        manifestFilesCacheByLang.set(lang, empty);
+        return empty;
       }
       const ct = res.headers.get('content-type') ?? '';
       if (!ct.includes('json')) {
-        manifestFilesCache = new Set();
-        return manifestFilesCache;
+        const empty = new Set<string>();
+        manifestFilesCacheByLang.set(lang, empty);
+        return empty;
       }
       const json = (await res.json()) as Partial<TtsManifestShape>;
       const list = Array.isArray(json.files) ? json.files : [];
-      manifestFilesCache = new Set(list);
-      return manifestFilesCache;
+      const set = new Set(list);
+      manifestFilesCacheByLang.set(lang, set);
+      return set;
     } catch {
-      manifestFilesCache = new Set();
-      return manifestFilesCache;
+      const empty = new Set<string>();
+      manifestFilesCacheByLang.set(lang, empty);
+      return empty;
     } finally {
-      manifestLoadPromise = null;
+      manifestLoadPromiseByLang.delete(lang);
     }
   })();
 
-  return manifestLoadPromise;
+  manifestLoadPromiseByLang.set(lang, promise);
+  return promise;
 }
 
-export function __resetTtsManifestForTest(files?: string[]): void {
-  manifestFilesCache = files ? new Set(files) : null;
-  manifestLoadPromise = null;
+export function __resetTtsManifestForTest(files?: string[], lang: 'ko' | 'en' = 'ko'): void {
+  if (files) {
+    manifestFilesCacheByLang.set(lang, new Set(files));
+  } else {
+    manifestFilesCacheByLang.clear();
+  }
+  manifestLoadPromiseByLang.clear();
 }
 
 let activeAudioEl: HTMLAudioElement | null = null;
@@ -240,22 +256,26 @@ function attachWarmBaritoneEq(audio: HTMLAudioElement, profile: TtsToneProfile):
   }
 }
 
-export async function preloadStudioAudio(segmentId?: string): Promise<void> {
+export async function preloadStudioAudio(
+  segmentId?: string,
+  lang: 'ko' | 'en' = 'ko'
+): Promise<void> {
+  const preloadKey = segmentId ? `${lang}:${segmentId}` : null;
   if (
     Platform.OS !== 'web' ||
     typeof window === 'undefined' ||
     typeof Audio === 'undefined' ||
     !segmentId ||
-    preloadedSegmentId === segmentId
+    preloadedSegmentId === preloadKey
   ) {
     return;
   }
-  const files = await loadStudioManifest();
+  const files = await loadStudioManifest(lang);
   const fileName = `${segmentId}.mp3`;
   if (!files.has(fileName)) return;
 
-  preloadedSegmentId = segmentId;
-  const el = new Audio(`${TTS_BASE_URL}/${fileName}`);
+  preloadedSegmentId = preloadKey;
+  const el = new Audio(`${getStudioLangBaseUrl(lang)}/${fileName}`);
   el.preload = 'auto';
   preloadedAudioEl = el;
 }
@@ -277,27 +297,29 @@ async function tryPlayStudioAudio(params: {
     typeof Audio === 'undefined' ||
     !params.segmentId ||
     !params.preferStudioAudio ||
-    params.lang !== 'ko'
+    (params.lang !== 'ko' && params.lang !== 'en')
   ) {
     return false;
   }
 
-  const files = await loadStudioManifest();
+  const studioLang: 'ko' | 'en' = params.lang;
+  const files = await loadStudioManifest(studioLang);
   const fileName = `${params.segmentId}.mp3`;
   if (!files.has(fileName)) {
     return false;
   }
 
-  const audioUrl = `${TTS_BASE_URL}/${fileName}`;
+  const audioUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
   const profile = getToneProfile(params.tone);
+  const preloadKey = `${studioLang}:${params.segmentId}`;
 
   try {
     stopStudioAudio();
     const audio =
-      preloadedSegmentId === params.segmentId && preloadedAudioEl
+      preloadedSegmentId === preloadKey && preloadedAudioEl
         ? preloadedAudioEl
         : new Audio(audioUrl);
-    if (preloadedSegmentId === params.segmentId) {
+    if (preloadedSegmentId === preloadKey) {
       preloadedAudioEl = null;
       preloadedSegmentId = null;
     }

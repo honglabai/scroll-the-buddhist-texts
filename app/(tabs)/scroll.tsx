@@ -338,13 +338,10 @@ export default function ScrollReaderScreen() {
 
     if (autoCfg.readAloud) {
       if (upcomingSegmentId) {
-        void preloadStudioAudio(upcomingSegmentId);
+        void preloadStudioAudio(upcomingSegmentId, appLanguage);
       }
 
-      const quoteText =
-        appLanguage === 'ko'
-          ? item.segmentText?.paraphrase ?? item.segmentText?.text ?? ''
-          : item.segmentText?.text ?? item.segmentText?.paraphrase ?? '';
+      const quoteText = item.segmentText?.paraphrase ?? item.segmentText?.text ?? '';
       const lang = item.edition.lang ?? appLanguage;
       void speakSegment({
         segmentId: item.segment.id,

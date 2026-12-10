@@ -7,6 +7,7 @@ export type CharonPresetId =
   | 'iapetus-monk-1'
   | 'iapetus-monk-2'
   | 'iapetus-monk-3'
+  | 'en-algieba-smooth'
   | 'clear-monk'
   | 'soft-baritone'
   | 'deep-monk'
@@ -27,6 +28,51 @@ export const CHIRP3_MONK_AUDITION_VOICES = [
   { voice: 'ko-KR-Chirp3-HD-Umbriel', tag: 'umbriel-calm', descKo: '느긋하고 여유롭고 편안한 톤' },
   { voice: 'ko-KR-Chirp3-HD-Orus', tag: 'orus-firm', descKo: '단단하고 깊이 있는 안정된 바리톤' },
   { voice: 'ko-KR-Chirp3-HD-Charon', tag: 'charon-clear', descKo: 'Charon 원음 기반 맑은 저음 보정' },
+] as const;
+
+export const CHIRP3_EN_AUDITION_VOICES = [
+  {
+    voice: 'en-US-Chirp3-HD-Algieba',
+    tag: 'us-algieba-smooth',
+    accent: 'US',
+    titleKo: '1. US Algieba (Smooth · 최우선 추천)',
+    descKo: '가장 매끄럽고 따뜻한 미국식 중저음 바리톤 — 명상·오디오북 호감도 최상위',
+  },
+  {
+    voice: 'en-GB-Chirp3-HD-Algieba',
+    tag: 'gb-algieba-smooth',
+    accent: 'UK',
+    titleKo: '2. UK Algieba (Smooth British · 글로벌 명상 추천)',
+    descKo: 'Calm/Headspace 스타일의 차분하고 품격 있는 영국식 중저음 나레이션',
+  },
+  {
+    voice: 'en-US-Chirp3-HD-Enceladus',
+    tag: 'us-enceladus-breathy',
+    accent: 'US',
+    titleKo: '3. US Enceladus (Breathy · 심야 힐링)',
+    descKo: '부드러운 숨결이 살아 있어 귀에 편안하고 포근한 심야 명상 저음',
+  },
+  {
+    voice: 'en-GB-Chirp3-HD-Enceladus',
+    tag: 'gb-enceladus-breathy',
+    accent: 'UK',
+    titleKo: '4. UK Enceladus (Breathy British · 부드러운 영국식)',
+    descKo: '숨결 있는 영국식 중저음 — 깊고 서정적인 경전 낭독에 최적',
+  },
+  {
+    voice: 'en-US-Chirp3-HD-Iapetus',
+    tag: 'us-iapetus-clear',
+    accent: 'US',
+    titleKo: '5. US Iapetus (Clear · 한국어 채택 동일 화자)',
+    descKo: '한국어 최종 선택 보이스(Iapetus)의 영어 버전 — 맑고 또렷한 중저음',
+  },
+  {
+    voice: 'en-US-Chirp3-HD-Umbriel',
+    tag: 'us-umbriel-calm',
+    accent: 'US',
+    titleKo: '6. US Umbriel (Easy-going · 편안한 대화체)',
+    descKo: '힘을 뺀 느긋하고 다정한 중저음 — 부담 없이 오래 듣기 좋은 톤',
+  },
 ] as const;
 
 export const CHARON_MASTERING_PRESETS: Record<CharonPresetId, CharonPresetSpec> = {
@@ -52,6 +98,14 @@ export const CHARON_MASTERING_PRESETS: Record<CharonPresetId, CharonPresetSpec> 
     labelKo: '3단계 · 더 묵직한 저음 + 넉넉한 명상 템포 (0.67x, -1.5st)',
     speakingRate: 0.67,
     pitchSemitones: -1.5,
+    softness: 'clear',
+  },
+  'en-algieba-smooth': {
+    id: 'en-algieba-smooth',
+    voice: 'en-US-Chirp3-HD-Algieba',
+    labelKo: '영어 최종 채택 · US Algieba Smooth 부드러운 중저음 (0.78x, -0.6st)',
+    speakingRate: 0.78,
+    pitchSemitones: -0.6,
     softness: 'clear',
   },
   'clear-monk': {

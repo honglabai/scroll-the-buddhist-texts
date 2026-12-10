@@ -6,6 +6,7 @@ import {
   buildFfmpegMasteringFilters,
   buildGcpTtsRequestBody,
   CHARON_MASTERING_PRESETS,
+  CHIRP3_EN_AUDITION_VOICES,
   CHIRP3_MONK_AUDITION_VOICES,
   GCP_TTS_DEFAULT_VOICE,
   GCP_TTS_NEURAL2_VOICE,
@@ -20,11 +21,13 @@ const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TTS_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
 interface CliOptions {
+  lang: 'ko' | 'en';
   voice: string | null;
   sample: number | null;
   compare: boolean;
   tuneCharon: boolean;
   audition: boolean;
+  auditionEn: boolean;
   preset: CharonPresetId | null;
   softness: MasteringSoftness | null;
   rate: number | null;
@@ -34,11 +37,13 @@ interface CliOptions {
 }
 
 function parseCliArgs(argv: string[]): CliOptions {
+  let lang: 'ko' | 'en' = 'ko';
   let voice: string | null = null;
   let sample: number | null = null;
   let compare = false;
   let tuneCharon = false;
   let audition = false;
+  let auditionEn = false;
   let preset: CharonPresetId | null = null;
   let softness: MasteringSoftness | null = null;
   let rate: number | null = null;
@@ -48,7 +53,10 @@ function parseCliArgs(argv: string[]): CliOptions {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--voice' && argv[i + 1]) {
+    if (arg === '--lang' && argv[i + 1]) {
+      const val = argv[++i].toLowerCase();
+      if (val === 'en' || val === 'ko') lang = val;
+    } else if (arg === '--voice' && argv[i + 1]) {
       voice = argv[++i];
     } else if (arg === '--sample' && argv[i + 1]) {
       sample = Math.max(1, Number.parseInt(argv[++i], 10) || 3);
@@ -58,6 +66,9 @@ function parseCliArgs(argv: string[]): CliOptions {
       tuneCharon = true;
     } else if (arg === '--audition') {
       audition = true;
+    } else if (arg === '--audition-en') {
+      auditionEn = true;
+      lang = 'en';
     } else if (arg === '--preset' && argv[i + 1]) {
       const val = argv[++i] as CharonPresetId;
       if (val in CHARON_MASTERING_PRESETS) preset = val;
@@ -78,7 +89,7 @@ function parseCliArgs(argv: string[]): CliOptions {
     }
   }
 
-  return { voice, sample, compare, tuneCharon, audition, preset, softness, rate, pitch, pitchSemitones, force };
+  return { lang, voice, sample, compare, tuneCharon, audition, auditionEn, preset, softness, rate, pitch, pitchSemitones, force };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -299,6 +310,92 @@ async function main() {
   const cardsPath = path.resolve(process.cwd(), 'assets/content/bulgyodaejeon-cards.json');
   const cards = JSON.parse(fs.readFileSync(cardsPath, 'utf-8')) as BulgyodaejeonCardRecord[];
 
+  if (opts.auditionEn) {
+    const sampleDir = path.resolve(process.cwd(), 'public/audio/tts/samples/audition-en');
+    fs.mkdirSync(sampleDir, { recursive: true });
+    const count = opts.sample ?? 2;
+    const auditionRate = opts.rate ?? 0.78;
+    const auditionPitch = opts.pitchSemitones ?? -0.6;
+    const auditionSoftness: MasteringSoftness = opts.softness ?? 'clear';
+
+    const samplePassages: { segId: string; en: string; ko: string }[] = [];
+    for (let i = 0; i < Math.min(count, cards.length); i++) {
+      samplePassages.push({
+        segId: `bd-${String(i + 1).padStart(2, '0')}`,
+        en: (cards[i].app_paraphrase_en || cards[i].translation_en).trim(),
+        ko: cards[i].app_paraphrase.trim(),
+      });
+    }
+
+    for (const v of CHIRP3_EN_AUDITION_VOICES) {
+      for (const p of samplePassages) {
+        const outMp3 = path.join(sampleDir, `${p.segId}-${v.tag}.mp3`);
+        const wav = await synthesizeGcpWav(auth, p.en, v.voice, auditionRate, opts.pitch);
+        wavToMasteredMp3(wav, outMp3, auditionPitch, auditionSoftness);
+        console.log(`Generated EN audition: public/audio/tts/samples/audition-en/${p.segId}-${v.tag}.mp3 (${v.titleKo})`);
+      }
+    }
+
+    const escapeHtml = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const htmlCards = CHIRP3_EN_AUDITION_VOICES.map((v) => {
+      const players = samplePassages
+        .map(
+          (p) => `
+          <div class="clip">
+            <div class="clip-meta"><strong>${p.segId}</strong> · ${escapeHtml(p.en)}</div>
+            <div class="clip-ko">${escapeHtml(p.ko)}</div>
+            <audio controls preload="metadata" src="./${p.segId}-${v.tag}.mp3"></audio>
+          </div>`
+        )
+        .join('\n');
+      return `
+        <section class="voice-card">
+          <div class="voice-head">
+            <span class="badge">${v.accent}</span>
+            <h2>${escapeHtml(v.titleKo)}</h2>
+          </div>
+          <p class="voice-desc">${escapeHtml(v.descKo)} <code>${v.voice}</code></p>
+          ${players}
+        </section>`;
+    }).join('\n');
+
+    const html = `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>마음공덕 · Mindful Merit — English Voice Audition</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif; background: #F7F5EE; color: #202923; margin: 0; padding: 24px 16px 48px; }
+  main { max-width: 780px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #2F4834; }
+  .sub { font-size: 13px; color: #56635B; margin: 0 0 20px; line-height: 1.5; }
+  .voice-card { background: #FFFFFF; border: 1px solid #DFDCD0; border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+  .voice-head { display: flex; align-items: center; gap: 8px; }
+  .badge { background: #56725B; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  h2 { font-size: 16px; margin: 0; }
+  .voice-desc { font-size: 13px; color: #56635B; margin: 6px 0 12px; }
+  code { background: #EFECE2; padding: 2px 6px; border-radius: 5px; font-size: 11px; color: #2F4834; }
+  .clip { border-top: 1px solid #ECE8DC; padding-top: 10px; margin-top: 10px; }
+  .clip-meta { font-size: 13px; font-weight: 600; color: #202923; }
+  .clip-ko { font-size: 12px; color: #6B7770; margin: 2px 0 8px; }
+  audio { width: 100%; height: 36px; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>마음공덕 · Mindful Merit 영어 보이스 오디션 (Chirp 3: HD)</h1>
+    <p class="sub">가장 호감도가 높은 중저음 영어 남성 보이스 6종입니다 (속도 ${auditionRate}x · 저음 보정 ${auditionPitch}st · 맑은 EQ). 마음에 드는 보이스 이름을 알려주시면 동일 톤으로 1,000편 전체 생성을 준비해 드립니다.</p>
+    ${htmlCards}
+  </main>
+</body>
+</html>`;
+    fs.writeFileSync(path.join(sampleDir, 'player.html'), html, 'utf-8');
+    console.log(`Created interactive audition player: public/audio/tts/samples/audition-en/player.html`);
+    return;
+  }
+
   if (opts.audition) {
     const sampleDir = path.resolve(process.cwd(), 'public/audio/tts/samples/audition');
     fs.mkdirSync(sampleDir, { recursive: true });
@@ -375,24 +472,31 @@ async function main() {
     return;
   }
 
-  const outDir = path.resolve(process.cwd(), 'public/audio/tts');
+  const outDir = path.resolve(process.cwd(), opts.lang === 'en' ? 'public/audio/tts/en' : 'public/audio/tts');
   fs.mkdirSync(outDir, { recursive: true });
   const limit = opts.sample ? Math.min(opts.sample, cards.length) : cards.length;
   const presetSpec = opts.preset ? CHARON_MASTERING_PRESETS[opts.preset] : null;
-  const effectiveVoice = opts.voice ?? presetSpec?.voice ?? GCP_TTS_DEFAULT_VOICE;
+  const defaultVoiceForLang =
+    opts.lang === 'en' ? 'en-US-Chirp3-HD-Algieba' : GCP_TTS_DEFAULT_VOICE;
+  const effectiveVoice = opts.voice ?? presetSpec?.voice ?? defaultVoiceForLang;
   const effectiveRate = opts.rate ?? presetSpec?.speakingRate ?? 0.78;
-  const effectiveSoftness: MasteringSoftness = opts.softness ?? presetSpec?.softness ?? 'standard';
+  const effectiveSoftness: MasteringSoftness =
+    opts.softness ?? presetSpec?.softness ?? (opts.lang === 'en' ? 'clear' : 'standard');
   const effectivePitchSemitones =
     opts.pitchSemitones !== null
       ? opts.pitchSemitones
       : presetSpec
         ? presetSpec.pitchSemitones
-        : isChirp3HdVoice(effectiveVoice)
-          ? -1.6
-          : 0;
+        : opts.lang === 'en'
+          ? -0.6
+          : isChirp3HdVoice(effectiveVoice)
+            ? -1.6
+            : 0;
+
+  const manifestRel = opts.lang === 'en' ? 'public/audio/tts/en/manifest.json' : 'public/audio/tts/manifest.json';
 
   console.log(
-    `Synthesizing ${limit}/${cards.length} Bulgyodaejeon clips via Google Cloud TTS ` +
+    `Synthesizing ${limit}/${cards.length} Bulgyodaejeon (${opts.lang.toUpperCase()}) clips via Google Cloud TTS ` +
       `(voice=${effectiveVoice}, preset=${opts.preset ?? 'custom'}, rate=${effectiveRate}, softness=${effectiveSoftness}, nativePitch=${isChirp3HdVoice(effectiveVoice) ? 'n/a' : opts.pitch}, ffmpegShift=${effectivePitchSemitones}st)...`
   );
 
@@ -403,24 +507,28 @@ async function main() {
     if (!opts.force && fs.existsSync(outMp3)) {
       continue;
     }
+    const textToSpeak =
+      opts.lang === 'en'
+        ? (cards[i].app_paraphrase_en || cards[i].translation_en).trim()
+        : cards[i].app_paraphrase.trim();
     const wav = await synthesizeGcpWav(
       auth,
-      cards[i].app_paraphrase.trim(),
+      textToSpeak,
       effectiveVoice,
       effectiveRate,
       opts.pitch
     );
     wavToMasteredMp3(wav, outMp3, effectivePitchSemitones, effectiveSoftness);
     generatedCount++;
-    console.log(`[${i + 1}/${limit}] Generated ${segId}.mp3`);
+    console.log(`[${i + 1}/${limit}] Generated ${opts.lang}/${segId}.mp3`);
     if (generatedCount % 50 === 0) {
       const checkpointTotal = writeManifest(outDir, effectiveVoice, effectivePitchSemitones);
-      console.log(`Checkpoint: updated public/audio/tts/manifest.json (${checkpointTotal} files).`);
+      console.log(`Checkpoint: updated ${manifestRel} (${checkpointTotal} files).`);
     }
   }
 
   const totalManifest = writeManifest(outDir, effectiveVoice, effectivePitchSemitones);
-  console.log(`Updated public/audio/tts/manifest.json (${totalManifest} files).`);
+  console.log(`Updated ${manifestRel} (${totalManifest} files).`);
 }
 
 main().catch((err) => {

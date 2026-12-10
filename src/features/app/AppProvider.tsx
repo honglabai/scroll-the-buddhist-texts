@@ -798,8 +798,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return strings.card.missingEditionText;
       }
       const displayQuote = (spokenText ?? item.segmentText.paraphrase ?? item.segmentText.text).trim();
-      const usePreGeneratedAudio =
-        !spokenText || spokenText.trim() === (item.segmentText.paraphrase ?? '').trim();
+      const expectedStudioText = (item.segmentText.paraphrase ?? item.segmentText.text).trim();
+      const usePreGeneratedAudio = !spokenText || spokenText.trim() === expectedStudioText;
       const res = await speakSegment({
         segmentId: item.segment.id,
         text: displayQuote,
@@ -843,7 +843,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const sampleRight = rightsEntries.find((r) => r.allowTTS);
       if (!sampleRight) return undefined;
       const res = await speakSegment({
-        segmentId: sampleLang === 'ko' ? 'bd-01' : undefined,
+        segmentId: 'bd-01',
         text: strings.my.ttsPreviewSample,
         lang: sampleLang,
         appLanguage,
@@ -851,7 +851,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         tone: toneOverride ?? settings.ttsTone,
         bgmDucking: settings.ttsBgmDucking,
         voiceId: settings.ttsVoiceId,
-        preferStudioAudio: sampleLang === 'ko',
+        preferStudioAudio: true,
         rights: sampleRight,
       });
       return res.started ? undefined : res.reason;
