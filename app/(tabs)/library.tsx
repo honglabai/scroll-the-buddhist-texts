@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../../src/components/ScenicHeroCard';
 import { resolvePageArtwork, resolveWorkArtwork } from '../../src/components/pageArtworks';
-import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from '../../src/components/theme';
+import { getLiquidGlassButtonStyle, KEEP_ALL_TEXT_PROPS, KEEP_ALL_TEXT_STYLE, LIQUID_RADIUS } from '../../src/components/theme';
 import type { SearchResultItem } from '../../src/data/repository';
 import { useApp } from '../../src/features/app/AppProvider';
 import {
@@ -305,10 +305,51 @@ export default function LibraryScreen() {
             </View>
           )}
 
+          {/* Editorial Introduction: Manhae Han Yong-un & Bulgyodaejeon */}
+          <View style={[styles.aboutBlock, { borderBottomColor: palette.border }]}>
+            <View style={styles.aboutHeaderRow}>
+              <Ionicons name="book-outline" size={16} color={palette.coral} />
+              <Text style={[styles.aboutSectionTitle, { color: palette.textPrimary }]}>
+                {strings.library.aboutSectionTitle}
+              </Text>
+            </View>
+
+            <View style={[styles.aboutItem, { borderLeftColor: palette.coral }]}>
+              <Text style={[styles.aboutItemTitle, { color: palette.textPrimary }]}>
+                {strings.library.aboutManhaeTitle}
+              </Text>
+              <Text
+                {...KEEP_ALL_TEXT_PROPS}
+                style={[styles.aboutItemBody, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
+              >
+                {strings.library.aboutManhaeBody}
+              </Text>
+            </View>
+
+            <View style={[styles.aboutItem, { borderLeftColor: palette.accent }]}>
+              <Text style={[styles.aboutItemTitle, { color: palette.textPrimary }]}>
+                {strings.library.aboutBookTitle}
+              </Text>
+              <Text
+                {...KEEP_ALL_TEXT_PROPS}
+                style={[styles.aboutItemBody, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
+              >
+                {strings.library.aboutBookBody}
+              </Text>
+            </View>
+          </View>
+
           {sectionsForCurrentWork.map((sec) => {
             const count = sectionStats.countMap.get(sec.id) ?? 0;
             const firstSegId = sectionStats.firstSegMap.get(sec.id);
             const secTitle = appLanguage === 'en' && sec.titleEn ? sec.titleEn : sec.title;
+            const secSourceDisplay = (() => {
+              if (!sec.sourceRef) return undefined;
+              if (appLanguage !== 'en') return sec.sourceRef;
+              const m = sec.sourceRef.match(/\((\d+)~(\d+)쪽\)/);
+              if (m) return `1914 Bulgyodaejeon · pp. ${m[1]}–${m[2]}`;
+              return undefined;
+            })();
             return (
               <Pressable
                 key={sec.id}
@@ -327,9 +368,9 @@ export default function LibraryScreen() {
                     <Text style={{ color: palette.textPrimary, fontSize: 15, fontWeight: '700' }}>
                       {secTitle}
                     </Text>
-                    {sec.sourceRef && (
+                    {secSourceDisplay && (
                       <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                        {sec.sourceRef}
+                        {secSourceDisplay}
                       </Text>
                     )}
                   </View>
@@ -380,6 +421,33 @@ const styles = StyleSheet.create({
   workHeaderBlock: {
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  aboutBlock: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  aboutHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  aboutSectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  aboutItem: {
+    borderLeftWidth: 2.5,
+    paddingLeft: 10,
+    gap: 3,
+  },
+  aboutItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  aboutItemBody: {
+    fontSize: 12,
+    lineHeight: 19,
   },
   savedSectionBlock: {
     paddingVertical: 14,

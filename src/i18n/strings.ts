@@ -102,6 +102,11 @@ export interface AppStrings {
     savedSectionTitle: string;
     savedSectionEmpty: string;
     savedViewAll: string;
+    aboutSectionTitle: string;
+    aboutManhaeTitle: string;
+    aboutManhaeBody: string;
+    aboutBookTitle: string;
+    aboutBookBody: string;
     traditions: {
       all: string;
       early_buddhism: string;
@@ -441,6 +446,13 @@ const KO_STRINGS: AppStrings = {
     savedSectionTitle: '내가 찜한 말씀',
     savedSectionEmpty: '스크롤 화면에서 ♥ 찜을 누르면 여기에 먼저 모아볼 수 있습니다.',
     savedViewAll: '전체 보기',
+    aboutSectionTitle: '만해 한용운과 『불교대전』 소개',
+    aboutManhaeTitle: '만해 한용운 선생 (1879~1944)',
+    aboutManhaeBody:
+      '독립운동가이자 시인, 근대 한국 불교 개혁을 이끈 선승입니다. 『조선불교유신론』과 시집 『님의 침묵』을 남겼으며, 어려운 한문 경전에 갇혀 있던 부처님의 가르침을 일반 대중이 일상에서 쉽게 읽고 실천할 수 있도록 평생 힘썼습니다.',
+    aboutBookTitle: '『불교대전』 (1914년 초판 간행)',
+    aboutBookBody:
+      '만해 선생이 방대한 팔만대장경의 경·율·논 가운데 핵심 가르침만을 가려 뽑아 서품부터 구경품까지 전 9품으로 체계화한 불교 성전입니다. 마음공덕은 1914년 초판 원문을 바탕으로 현대인이 하루 한 말씀씩 사유하고 실천할 수 있도록 1,000편으로 정리했습니다.',
     traditions: {
       all: '전체',
       early_buddhism: '초기불교',
@@ -893,6 +905,13 @@ const EN_STRINGS: AppStrings = {
     savedSectionTitle: 'Saved Passages',
     savedSectionEmpty: 'Tap the heart button on Scroll to see your favorite passages right here first.',
     savedViewAll: 'View All',
+    aboutSectionTitle: 'About Manhae Han Yong-un & Bulgyodaejeon',
+    aboutManhaeTitle: 'Master Manhae Han Yong-un (1879–1944)',
+    aboutManhaeBody:
+      'A revered Seon (Zen) Buddhist monk, reformer, poet, and Korean independence leader. Best known for The Silence of Love and On the Revitalization of Korean Buddhism, he devoted his life to bringing Buddhist wisdom out of arcane classical volumes into everyday human life.',
+    aboutBookTitle: 'Bulgyodaejeon (The Great Buddhist Canon, 1914)',
+    aboutBookBody:
+      'Compiled and first published in 1914, Manhae distilled essential teachings across the entire Tripiṭaka—sūtras, vinaya, and treatises—into nine accessible parts. Mindful Merit curates 1,000 passages grounded in this 1914 edition for calm daily reflection and practice.',
     traditions: {
       all: 'All',
       early_buddhism: 'Early Buddhism',
@@ -1166,13 +1185,13 @@ const EN_STRINGS: AppStrings = {
       savedCount > 0
         ? `Plays your ${savedCount} saved passages first before continuing through the canon.`
         : 'Save passages with the heart button on Scroll to hear them first in meditation.',
-    hideControlsBtn: 'Zen View',
+    hideControlsBtn: 'Zen',
     tapToRevealNote: 'All buttons and menus hide during meditation. Tap anywhere once to reveal them.',
     wakeLockNote: 'Keeps your screen awake automatically while meditation is active.',
     startNowBtn: 'Start Meditation',
     saveOnlyBtn: 'Save Settings',
-    stopBtn: 'End Meditation',
-    runningBadge: 'Meditating',
+    stopBtn: 'End',
+    runningBadge: 'Meditate',
     finishedNotice: 'Your meditation session has finished.',
   },
   onboarding: {
