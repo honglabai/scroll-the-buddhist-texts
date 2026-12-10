@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
@@ -25,15 +25,6 @@ import {
   getLocalizedWorkTitle,
 } from '../../src/i18n/strings';
 
-function formatTodayDate(lang: 'ko' | 'en'): string {
-  const now = new Date();
-  if (lang === 'en') {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${months[now.getMonth()]} ${now.getDate()}`;
-  }
-  return `${now.getMonth() + 1}월 ${now.getDate()}일`;
-}
-
 export default function TodayScreen() {
   const router = useRouter();
   const {
@@ -48,7 +39,6 @@ export default function TodayScreen() {
     currentSegmentIndex,
     bookmarks,
     notes,
-    readEventsCount,
     canInstallPwa,
     isStandalonePwa,
     promptPwaInstall,
@@ -59,7 +49,6 @@ export default function TodayScreen() {
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [installDismissed, setInstallDismissed] = useState(false);
 
-  const dateLabel = useMemo(() => formatTodayDate(appLanguage), [appLanguage]);
   const isDark = palette.mode === 'dark';
   const heroArtSource = resolvePageArtwork('today', settings, currentWork?.id).source;
   const plansTileArtSource = resolvePageArtwork('plans', settings).source;
@@ -105,30 +94,25 @@ export default function TodayScreen() {
     <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.innerStage}>
-          {/* Top Editorial Brand Masthead + Read Streak Pill + Profile/Settings */}
+          {/* Top Editorial Brand Masthead + Profile/Settings */}
           <View style={[styles.brandMasthead, { borderBottomColor: palette.border }]}>
             <View style={styles.topHeader}>
               <View style={styles.brandIdentityRow}>
                 <BrandLotusMark size={36} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <View style={styles.brandNameLine}>
-                    <Text
-                      style={[
-                        styles.brandTitle,
-                        {
-                          color: palette.textPrimary,
-                          fontFamily: serifTitleFont,
-                          fontSize: appLanguage === 'en' ? 18 : 22,
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {strings.appName}
-                    </Text>
-                    <Text style={[styles.brandDateMeta, { color: palette.accent }]} numberOfLines={1}>
-                      {dateLabel}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.brandTitle,
+                      {
+                        color: palette.textPrimary,
+                        fontFamily: serifTitleFont,
+                        fontSize: appLanguage === 'en' ? 18 : 22,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {strings.appName}
+                  </Text>
                   <Text style={[styles.brandSlogan, { color: palette.textSecondary }]} numberOfLines={1}>
                     {strings.brandSlogan}
                   </Text>
@@ -136,19 +120,6 @@ export default function TodayScreen() {
               </View>
 
               <View style={styles.headerActions}>
-                <View
-                  accessibilityLabel={`${strings.today.streakLabel} ${readEventsCount}`}
-                  style={[
-                    styles.streakPill,
-                    getLiquidGlassButtonStyle('secondary', palette.mode),
-                  ]}
-                >
-                  <Ionicons name="flame" size={14} color={palette.accent} />
-                  <Text style={[styles.streakCount, { color: palette.textPrimary }]}>
-                    {readEventsCount}
-                  </Text>
-                </View>
-
                 <Pressable
                   onPress={() => router.push('/my')}
                   accessibilityRole="button"
@@ -456,22 +427,11 @@ const styles = StyleSheet.create({
     gap: 10,
     minWidth: 0,
   },
-  brandNameLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-    flexWrap: 'nowrap',
-  },
   brandTitle: {
     fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.3,
     flexShrink: 1,
-  },
-  brandDateMeta: {
-    fontSize: 11,
-    fontWeight: '700',
-    flexShrink: 0,
   },
   brandSlogan: {
     fontSize: 11,
@@ -482,18 +442,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  streakPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    height: 34,
-    borderRadius: LIQUID_RADIUS,
-  },
-  streakCount: {
-    fontSize: 14,
-    fontWeight: '700',
   },
   profileBtn: {
     width: 34,

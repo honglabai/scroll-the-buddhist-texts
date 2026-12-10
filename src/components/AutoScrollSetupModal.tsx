@@ -5,19 +5,20 @@ import type { AutoScrollConfig } from '../domain/types';
 import { useApp } from '../features/app/AppProvider';
 import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from './theme';
 
-const POST_TTS_DELAY_OPTIONS = [1, 2, 3, 5, 8];
+const POST_TTS_DELAY_OPTIONS = [1, 3, 5, 8, 10, 15];
 const NO_TTS_DELAY_OPTIONS = [5, 8, 10, 15, 20, 30];
 const DURATION_OPTIONS = [5, 10, 15, 30, 60, 0];
 
 const DEFAULT_DRAFT: AutoScrollConfig = {
   configured: false,
   readAloud: true,
-  postTtsDelaySec: 3,
+  postTtsDelaySec: 5,
   noTtsDelaySec: 8,
   bgmEnabled: true,
   durationMinutes: 15,
   loopAtEnd: true,
   randomOrder: true,
+  bookmarksFirst: false,
 };
 
 export function AutoScrollSetupModal({
@@ -29,7 +30,7 @@ export function AutoScrollSetupModal({
   onClose: () => void;
   onStart?: () => void;
 }) {
-  const { palette, strings, settings, updateAutoScrollConfig, startAutoScroll } = useApp();
+  const { palette, strings, settings, bookmarks, updateAutoScrollConfig, startAutoScroll } = useApp();
   const [draftOverrides, setDraftOverrides] = useState<Partial<AutoScrollConfig>>({});
 
   const draft: AutoScrollConfig = {
@@ -207,7 +208,24 @@ export function AutoScrollSetupModal({
               </View>
             </View>
 
-            {/* 4. Random Passage Order */}
+            {/* 4. Play Saved Passages First */}
+            <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  {strings.autoScroll.bookmarksFirstLabel}
+                </Text>
+                <Text style={[styles.rowHint, { color: palette.textSecondary }]}>
+                  {strings.autoScroll.bookmarksFirstHint(bookmarks.length)}
+                </Text>
+              </View>
+              <Switch
+                value={Boolean(draft.bookmarksFirst)}
+                onValueChange={(val) => setDraft((prev) => ({ ...prev, bookmarksFirst: val }))}
+                trackColor={{ false: palette.border, true: palette.coral }}
+              />
+            </View>
+
+            {/* 5. Random Passage Order */}
             <View style={[styles.switchRow, { borderBottomColor: palette.border }]}>
               <View style={{ flex: 1, paddingRight: 12 }}>
                 <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>

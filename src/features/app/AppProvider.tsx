@@ -142,6 +142,9 @@ interface AppContextValue {
   updateScrollBackdrop: (enabled: boolean) => Promise<void>;
   updatePageArtwork: (pageKey: PageArtworkKey, presetId: ArtworkPresetId) => Promise<void>;
   setAppLanguage: (lang: AppLanguage) => Promise<void>;
+  onboardingVisible: boolean;
+  completeOnboarding: () => Promise<void>;
+  openOnboardingTutorial: () => void;
   exportBackup: () => Promise<PersonalDataBackup>;
   importBackup: (rawJson: string) => Promise<void>;
   wipeAllPersonalData: () => Promise<void>;
@@ -158,6 +161,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [osReduceMotion, setOsReduceMotion] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [tutorialReplayOpen, setTutorialReplayOpen] = useState(false);
 
   const [allWorks, setAllWorks] = useState<Work[]>([]);
   const [allEditions, setAllEditions] = useState<Edition[]>([]);
@@ -949,12 +953,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const base: AutoScrollConfig = settings.autoScroll ?? {
         configured: false,
         readAloud: true,
-        postTtsDelaySec: 3,
+        postTtsDelaySec: 5,
         noTtsDelaySec: 8,
         bgmEnabled: true,
         durationMinutes: 15,
         loopAtEnd: true,
         randomOrder: true,
+        bookmarksFirst: false,
       };
       const next: AppSettings = {
         ...settings,
@@ -1068,6 +1073,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  const completeOnboarding = useCallback(async () => {
+    setTutorialReplayOpen(false);
+    if (!settings.onboardingCompleted) {
+      const next: AppSettings = { ...settings, onboardingCompleted: true };
+      setSettings(next);
+      await repoRef.current.saveSettings(next);
+    }
+  }, [settings]);
+
+  const openOnboardingTutorial = useCallback(() => {
+    setTutorialReplayOpen(true);
+  }, []);
+
+  const onboardingVisible = ready && (!settings.onboardingCompleted || tutorialReplayOpen);
+
   const exportBackup = useCallback(async () => {
     return repoRef.current.exportPersonalData(LOCAL_PROFILE_ID);
   }, []);
@@ -1163,6 +1183,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateScrollBackdrop,
     updatePageArtwork,
     setAppLanguage,
+    onboardingVisible,
+    completeOnboarding,
+    openOnboardingTutorial,
     exportBackup,
     importBackup,
     wipeAllPersonalData,

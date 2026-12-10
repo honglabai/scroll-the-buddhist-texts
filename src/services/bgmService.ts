@@ -7,8 +7,8 @@ const BGM_TRACKS = [
   '/audio/bgm-4.mp3',
   '/audio/bgm-5.mp3',
 ] as const;
-const BGM_VOLUME = 0.42;
-const BGM_DUCKED_VOLUME = 0.14;
+// Steady, softly low ambient bed volume so BGM never jumps or pops when narration starts/stops
+const BGM_STEADY_VOLUME = 0.15;
 
 class BgmController {
   private audio: HTMLAudioElement | null = null;
@@ -17,11 +17,31 @@ class BgmController {
   private ducked = false;
   private screenActive = false;
   private gestureHooked = false;
+  private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<(enabled: boolean) => void>();
 
-  private applyVolume() {
-    if (!this.audio) return;
-    this.audio.volume = this.ducked ? BGM_DUCKED_VOLUME : BGM_VOLUME;
+  private clearFade() {
+    if (this.fadeTimer) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+  }
+
+  private rampVolume(el: HTMLAudioElement, target: number, durationMs: number, onDone?: () => void) {
+    this.clearFade();
+    const start = Math.max(0, Math.min(1, Number.isFinite(el.volume) ? el.volume : 0));
+    const steps = Math.max(1, Math.round(durationMs / 20));
+    let step = 0;
+    this.fadeTimer = setInterval(() => {
+      step += 1;
+      const ratio = Math.min(1, step / steps);
+      const nextVol = start + (target - start) * ratio;
+      el.volume = Math.max(0, Math.min(1, nextVol));
+      if (ratio >= 1) {
+        this.clearFade();
+        onDone?.();
+      }
+    }, 20);
   }
 
   isDucked(): boolean {
@@ -29,8 +49,8 @@ class BgmController {
   }
 
   setDucked(next: boolean): void {
+    // Track state for diagnostics/tests, but keep BGM steady at low ambient volume without sudden dips/pops
     this.ducked = next;
-    this.applyVolume();
   }
 
   private notify() {
@@ -55,12 +75,13 @@ class BgmController {
     }
     if (!this.audio) {
       const el = new Audio(BGM_TRACKS[this.trackIndex]);
-      el.volume = this.ducked ? BGM_DUCKED_VOLUME : BGM_VOLUME;
+      el.volume = 0;
       el.preload = 'auto';
       el.addEventListener('ended', () => {
         this.trackIndex = (this.trackIndex + 1) % BGM_TRACKS.length;
         if (this.audio) {
           this.audio.src = BGM_TRACKS[this.trackIndex];
+          this.audio.volume = 0;
           if (this.enabled && this.screenActive) {
             void this.tryPlay();
           }
@@ -91,20 +112,38 @@ class BgmController {
   private async tryPlay(): Promise<void> {
     const el = this.ensureAudio();
     if (!el) return;
+    this.clearFade();
+    const wasPaused = el.paused;
+    if (wasPaused) {
+      el.volume = 0.001;
+    }
     try {
       await el.play();
+      if (this.enabled && this.screenActive) {
+        this.rampVolume(el, BGM_STEADY_VOLUME, wasPaused ? 260 : 120);
+      }
     } catch {
       // Browser blocked autoplay before user gesture; resume automatically on first interaction
       this.hookFirstGesture();
     }
   }
 
+  private smoothPause(): void {
+    const el = this.audio;
+    if (!el || el.paused) return;
+    this.rampVolume(el, 0, 120, () => {
+      if (!this.enabled || !this.screenActive) {
+        el.pause();
+      }
+    });
+  }
+
   setScreenActive(active: boolean): void {
     this.screenActive = active;
     if (active && this.enabled) {
       void this.tryPlay();
-    } else if (!active && this.audio) {
-      this.audio.pause();
+    } else if (!active) {
+      this.smoothPause();
     }
   }
 
@@ -112,8 +151,8 @@ class BgmController {
     this.enabled = next;
     if (next && this.screenActive) {
       void this.tryPlay();
-    } else if (!next && this.audio) {
-      this.audio.pause();
+    } else if (!next) {
+      this.smoothPause();
     }
     this.notify();
   }

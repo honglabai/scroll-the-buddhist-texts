@@ -43,7 +43,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reduceMotion: false,
   ttsRate: 0.85,
   ttsTone: 'deep-monk',
-  ttsBgmDucking: true,
+  ttsBgmDucking: false,
   selectedEditionByWork: {
     'work-bulgyodaejeon': 'ed-bulgyodaejeon-ko',
   },
@@ -52,13 +52,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoScroll: {
     configured: false,
     readAloud: true,
-    postTtsDelaySec: 3,
+    postTtsDelaySec: 5,
     noTtsDelaySec: 8,
     bgmEnabled: true,
     durationMinutes: 15,
     loopAtEnd: true,
     randomOrder: true,
+    bookmarksFirst: false,
   },
+  onboardingCompleted: false,
 };
 
 export class InMemoryRepository implements AppRepository {
@@ -157,7 +159,16 @@ export class InMemoryRepository implements AppRepository {
       if (Array.isArray(parsed.readingProgress)) this.readingProgress = parsed.readingProgress;
       if (Array.isArray(parsed.readingEvents)) this.readingEvents = parsed.readingEvents;
       if (Array.isArray(parsed.planProgress)) this.planProgress = parsed.planProgress;
-      if (parsed.settings) this.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+      if (parsed.settings) {
+        this.settings = {
+          ...DEFAULT_SETTINGS,
+          ...parsed.settings,
+          autoScroll: {
+            ...DEFAULT_SETTINGS.autoScroll!,
+            ...(parsed.settings.autoScroll ?? {}),
+          },
+        };
+      }
     } catch {
       // Ignore malformed storage
     }

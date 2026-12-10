@@ -67,4 +67,24 @@ describe('MeditationDeck (strictly non-repeating per meditation session)', () =>
     expect(yielded).toEqual(['bd-04', 'bd-01', 'bd-02']);
     expect(deck.consumeNext()).toBeNull();
   });
+
+  test('bookmarks-first mode plays all priority passages first without duplicates, then remaining passages', () => {
+    const ids = ['bd-01', 'bd-02', 'bd-03', 'bd-04', 'bd-05', 'bd-06'];
+    const bookmarks = ['bd-05', 'bd-02', 'bd-04'];
+    const deck = new MeditationDeck(ids, 'bd-05', true, Math.random, bookmarks);
+
+    const yielded: string[] = [];
+    let next = deck.consumeNext();
+    while (next !== null) {
+      yielded.push(next);
+      next = deck.consumeNext();
+    }
+
+    expect(yielded).toHaveLength(5);
+    expect(new Set(yielded).size).toBe(5);
+    // Remaining two bookmarked items (bd-02, bd-04) must come BEFORE non-bookmarked items
+    expect(new Set(yielded.slice(0, 2))).toEqual(new Set(['bd-02', 'bd-04']));
+    expect(new Set(yielded.slice(2))).toEqual(new Set(['bd-01', 'bd-03', 'bd-06']));
+    expect(deck.consumeNext()).toBeNull();
+  });
 });

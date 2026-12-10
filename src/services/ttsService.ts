@@ -140,6 +140,7 @@ export function __resetTtsManifestForTest(files?: string[]): void {
 }
 
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeAudioFadeTimer: ReturnType<typeof setInterval> | null = null;
 let preloadedAudioEl: HTMLAudioElement | null = null;
 let preloadedSegmentId: string | null = null;
 let eqAudioCtx: AudioContext | null = null;
@@ -153,11 +154,47 @@ function clearClauseTimer(): void {
   }
 }
 
+function clearStudioFadeTimer(): void {
+  if (activeAudioFadeTimer) {
+    clearInterval(activeAudioFadeTimer);
+    activeAudioFadeTimer = null;
+  }
+}
+
+function rampStudioVolume(audio: HTMLAudioElement, target: number, durationMs: number): void {
+  clearStudioFadeTimer();
+  const start = Math.max(0, Math.min(1, Number.isFinite(audio.volume) ? audio.volume : 0));
+  const steps = Math.max(1, Math.round(durationMs / 15));
+  let step = 0;
+  activeAudioFadeTimer = setInterval(() => {
+    if (audio !== activeAudioEl) {
+      clearStudioFadeTimer();
+      return;
+    }
+    step += 1;
+    const ratio = Math.min(1, step / steps);
+    audio.volume = Math.max(0, Math.min(1, start + (target - start) * ratio));
+    if (ratio >= 1) {
+      clearStudioFadeTimer();
+    }
+  }, 15);
+}
+
 function stopStudioAudio(): void {
+  clearStudioFadeTimer();
   if (activeAudioEl) {
-    activeAudioEl.pause();
-    activeAudioEl.src = '';
+    const el = activeAudioEl;
     activeAudioEl = null;
+    el.onended = null;
+    el.onerror = null;
+    try {
+      el.volume = 0;
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // Ignore cleanup errors on already-disposed elements
+    }
   }
 }
 
@@ -272,22 +309,31 @@ async function tryPlayStudioAudio(params: {
     audio.playbackRate = Math.min(1.3, Math.max(0.8, Number(normalizedRate.toFixed(3))));
     attachWarmBaritoneEq(audio, profile);
 
-    if (params.bgmDucking !== false) {
+    if (params.bgmDucking === true) {
       bgmController.setDucked(true);
     }
 
     audio.onended = () => {
+      clearStudioFadeTimer();
       activeAudioEl = null;
-      bgmController.setDucked(false);
+      if (params.bgmDucking === true) {
+        bgmController.setDucked(false);
+      }
       params.onDone?.();
     };
     audio.onerror = () => {
+      clearStudioFadeTimer();
       activeAudioEl = null;
-      bgmController.setDucked(false);
+      if (params.bgmDucking === true) {
+        bgmController.setDucked(false);
+      }
       params.onError?.(new Error('Studio audio playback error'));
     };
+    // Soft onset ramp prevents digital click/pop when narration starts over steady low BGM
+    audio.volume = 0.03;
     activeAudioEl = audio;
     await audio.play();
+    rampStudioVolume(audio, 0.94, 60);
     return true;
   } catch {
     stopStudioAudio();
@@ -434,7 +480,7 @@ export async function speakSegment(params: {
     const clauses = splitDharmaClauses(params.text, profile);
     const sessionId = ++activeSpeechSessionId;
 
-    if (params.bgmDucking !== false) {
+    if (params.bgmDucking === true) {
       bgmController.setDucked(true);
     }
 

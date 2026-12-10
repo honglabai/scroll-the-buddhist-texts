@@ -10,7 +10,8 @@ export class MeditationDeck {
     segmentIds: readonly string[],
     startSegmentId: string | undefined,
     randomOrder: boolean,
-    rng: () => number = Math.random
+    rng: () => number = Math.random,
+    prioritySegmentIds?: readonly string[]
   ) {
     const uniqueIds: string[] = [];
     const dedupe = new Set<string>();
@@ -25,27 +26,50 @@ export class MeditationDeck {
       this.seenIds.add(startSegmentId);
     }
 
-    if (randomOrder) {
-      const remaining = uniqueIds.filter((id) => !this.seenIds.has(id));
-      // Fisher-Yates shuffle
-      for (let i = remaining.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        const tmp = remaining[i];
-        remaining[i] = remaining[j];
-        remaining[j] = tmp;
+    const prioritySet = new Set<string>();
+    if (prioritySegmentIds) {
+      for (const pid of prioritySegmentIds) {
+        if (dedupe.has(pid) && !this.seenIds.has(pid)) {
+          prioritySet.add(pid);
+        }
       }
-      this.queue.push(...remaining);
+    }
+
+    const shuffle = (arr: string[]) => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    };
+
+    if (randomOrder) {
+      const priorityRemaining = uniqueIds.filter(
+        (id) => !this.seenIds.has(id) && prioritySet.has(id)
+      );
+      const restRemaining = uniqueIds.filter(
+        (id) => !this.seenIds.has(id) && !prioritySet.has(id)
+      );
+      this.queue.push(...shuffle(priorityRemaining), ...shuffle(restRemaining));
     } else {
       const startIdx = startSegmentId ? uniqueIds.indexOf(startSegmentId) : -1;
       const ordered =
         startIdx >= 0
           ? [...uniqueIds.slice(startIdx + 1), ...uniqueIds.slice(0, startIdx)]
           : uniqueIds;
+      const priorityOrdered: string[] = [];
+      const restOrdered: string[] = [];
       for (const id of ordered) {
-        if (!this.seenIds.has(id)) {
-          this.queue.push(id);
+        if (this.seenIds.has(id)) continue;
+        if (prioritySet.has(id)) {
+          priorityOrdered.push(id);
+        } else {
+          restOrdered.push(id);
         }
       }
+      this.queue.push(...priorityOrdered, ...restOrdered);
     }
   }
 

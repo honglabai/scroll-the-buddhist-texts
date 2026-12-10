@@ -70,9 +70,6 @@ export default function ScrollReaderScreen() {
     navigateToSegmentById,
     selectTopicFeed,
     switchEdition,
-    setAppLanguage,
-    updateThemeMode,
-    updateScrollBackdrop,
     onSegmentFocused,
     toggleBookmark,
     toggleTts,
@@ -131,13 +128,20 @@ export default function ScrollReaderScreen() {
   const autoCfg = settings.autoScroll ?? {
     configured: false,
     readAloud: true,
-    postTtsDelaySec: 3,
+    postTtsDelaySec: 5,
     noTtsDelaySec: 8,
     bgmEnabled: true,
     durationMinutes: 15,
     loopAtEnd: true,
     randomOrder: true,
+    bookmarksFirst: false,
   };
+
+  const bookmarkedIds = useMemo(() => new Set(bookmarks.map((b) => b.segmentId)), [bookmarks]);
+  const bookmarkedIdsInFeed = useMemo(
+    () => feedItems.filter((fi) => bookmarkedIds.has(fi.segment.id)).map((fi) => fi.segment.id),
+    [feedItems, bookmarkedIds]
+  );
 
   // Single source of truth for the currently displayed AND spoken meditation card
   const activeMeditationSegId = useMemo(() => {
@@ -145,8 +149,24 @@ export default function ScrollReaderScreen() {
     if (meditationStep && meditationStep.seq === meditationSessionSeq) {
       return meditationStep.segmentId;
     }
-    return feedItems[currentSegmentIndex]?.segment.id ?? feedItems[0]?.segment.id ?? null;
-  }, [autoScrollRunning, feedItems, meditationStep, meditationSessionSeq, currentSegmentIndex]);
+    const currentId = feedItems[currentSegmentIndex]?.segment.id ?? feedItems[0]?.segment.id ?? null;
+    if (autoCfg.bookmarksFirst && bookmarkedIdsInFeed.length > 0) {
+      if (currentId && bookmarkedIds.has(currentId)) {
+        return currentId;
+      }
+      return bookmarkedIdsInFeed[0];
+    }
+    return currentId;
+  }, [
+    autoScrollRunning,
+    feedItems,
+    meditationStep,
+    meditationSessionSeq,
+    currentSegmentIndex,
+    autoCfg.bookmarksFirst,
+    bookmarkedIdsInFeed,
+    bookmarkedIds,
+  ]);
 
   const activeMeditationIndex = useMemo(() => {
     if (!activeMeditationSegId) return -1;
@@ -188,7 +208,6 @@ export default function ScrollReaderScreen() {
   );
 
   const flatListRef = useRef<FlatList<FeedItem>>(null);
-  const bookmarkedIds = useMemo(() => new Set(bookmarks.map((b) => b.segmentId)), [bookmarks]);
   const noteCountMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const n of notes) {
@@ -298,7 +317,9 @@ export default function ScrollReaderScreen() {
       meditationDeckRef.current = new MeditationDeck(
         feedItems.map((fi) => fi.segment.id),
         item.segment.id,
-        useRandom
+        useRandom,
+        Math.random,
+        autoCfg.bookmarksFirst ? bookmarkedIdsInFeed : undefined
       );
       meditationDeckSeqRef.current = meditationSessionSeq;
     } else {
@@ -369,6 +390,8 @@ export default function ScrollReaderScreen() {
     autoCfg.postTtsDelaySec,
     autoCfg.noTtsDelaySec,
     autoCfg.randomOrder,
+    autoCfg.bookmarksFirst,
+    bookmarkedIdsInFeed,
     advanceMeditationNext,
     appLanguage,
     settings.ttsRate,
@@ -447,7 +470,6 @@ export default function ScrollReaderScreen() {
     );
   }
 
-  const isDark = palette.mode === 'dark';
   const currentWorkTitle = currentWork ? getLocalizedWorkTitle(currentWork, appLanguage) : '';
   const shortWorkTitle = currentWorkTitle.replace(/\s*\(.*\)/, '');
   const activeTopicDisplay = activeTopic ? getLocalizedTopicLabel(activeTopic, appLanguage) : null;
@@ -486,45 +508,14 @@ export default function ScrollReaderScreen() {
             ]}
           >
           <View style={styles.topLeftGroup}>
-            <Pressable
-              onPress={() => setAppLanguage(appLanguage === 'ko' ? 'en' : 'ko')}
-              accessibilityRole="button"
-              accessibilityLabel={appLanguage === 'ko' ? 'Switch to English' : '한국어로 전환'}
+            <View
               style={[styles.pillBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
+              accessibilityLabel={`${displayedIndex + 1} / ${feedItems.length}`}
             >
               <Text style={[styles.pillText, OUTLINED_WHITE_TEXT_STYLE]}>
-                {strings.scrollUi.langBadge}
+                {feedItems.length > 0 ? `${displayedIndex + 1} / ${feedItems.length}` : '0 / 0'}
               </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => updateThemeMode(isDark ? 'light' : 'dark')}
-              accessibilityRole="button"
-              accessibilityLabel={isDark ? strings.my.themeLight : strings.my.themeDark}
-              style={[styles.circleIconBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
-            >
-              <Ionicons
-                name={isDark ? 'sunny-outline' : 'moon-outline'}
-                size={17}
-                color="#FFFFFF"
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => updateScrollBackdrop(!settings.scrollBackdropEnabled)}
-              accessibilityRole="button"
-              accessibilityLabel={strings.artwork.scrollBackdropToggle}
-              style={[
-                styles.circleIconBtn,
-                getLiquidGlassButtonStyle(settings.scrollBackdropEnabled ? 'primary' : 'darkGlass', 'dark'),
-              ]}
-            >
-              <Ionicons
-                name="image-outline"
-                size={16}
-                color="#FFFFFF"
-              />
-            </Pressable>
+            </View>
           </View>
 
           <View style={styles.topRightGroup}>

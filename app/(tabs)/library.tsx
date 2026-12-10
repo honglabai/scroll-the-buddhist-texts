@@ -36,8 +36,10 @@ export default function LibraryScreen() {
     currentWork,
     sectionsForCurrentWork,
     feedItems,
+    bookmarks,
     search,
     selectWorkAndSegment,
+    navigateToSegmentById,
   } = useApp();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[] | null>(null);
@@ -58,6 +60,31 @@ export default function LibraryScreen() {
     }
     return { countMap, firstSegMap };
   }, [feedItems]);
+
+  const feedItemBySegId = React.useMemo(() => {
+    const map = new Map<string, (typeof feedItems)[number]>();
+    for (const fi of feedItems) {
+      map.set(fi.segment.id, fi);
+    }
+    return map;
+  }, [feedItems]);
+
+  const savedPreviewRows = React.useMemo(() => {
+    return bookmarks.slice(0, 8).map((bm) => {
+      const matched = feedItemBySegId.get(bm.segmentId);
+      const preview = matched
+        ? appLanguage === 'ko'
+          ? matched.segmentText?.paraphrase ?? matched.segmentText?.text ?? ''
+          : matched.segmentText?.text ?? matched.segmentText?.paraphrase ?? ''
+        : '';
+      const sourceRef = matched ? getLocalizedSourceRef(matched.segment, appLanguage) : bm.segmentId;
+      return {
+        bookmark: bm,
+        sourceRef,
+        preview,
+      };
+    });
+  }, [appLanguage, bookmarks, feedItemBySegId]);
 
   useEffect(() => {
     if (!query.trim()) return;
@@ -185,6 +212,67 @@ export default function LibraryScreen() {
             cardBorder={palette.border}
           />
 
+          {/* Saved / Bookmarked Passages First */}
+          <View style={[styles.savedSectionBlock, { borderBottomColor: palette.border }]}>
+            <View style={styles.savedSectionHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="heart" size={16} color={palette.coral} />
+                <Text style={{ color: palette.textPrimary, fontSize: 16, fontWeight: '800' }}>
+                  {strings.library.savedSectionTitle}
+                </Text>
+                <View style={[styles.countBadge, { borderColor: palette.border }]}>
+                  <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
+                    {bookmarks.length}
+                  </Text>
+                </View>
+              </View>
+              {bookmarks.length > 0 && (
+                <Pressable
+                  onPress={() => router.push('/saved')}
+                  accessibilityRole="button"
+                  style={[styles.viewAllBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+                >
+                  <Text style={{ color: palette.coral, fontSize: 11, fontWeight: '700' }}>
+                    {strings.library.savedViewAll}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+
+            {savedPreviewRows.length === 0 ? (
+              <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
+                {strings.library.savedSectionEmpty}
+              </Text>
+            ) : (
+              savedPreviewRows.map(({ bookmark, sourceRef, preview }) => (
+                <Pressable
+                  key={`${bookmark.segmentId}-${bookmark.createdAt}`}
+                  onPress={async () => {
+                    await navigateToSegmentById(bookmark.segmentId);
+                    router.push('/(tabs)/scroll');
+                  }}
+                  accessibilityRole="button"
+                  style={[styles.savedRowItem, { borderTopColor: palette.border }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: palette.coral, fontSize: 12, fontWeight: '700' }}>
+                      {sourceRef}
+                    </Text>
+                    {preview ? (
+                      <Text
+                        style={{ color: palette.textPrimary, fontSize: 14, lineHeight: 20, marginTop: 2 }}
+                        numberOfLines={2}
+                      >
+                        {preview}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={palette.textSecondary} />
+                </Pressable>
+              ))
+            )}
+          </View>
+
           {primaryWork && (
             <View style={[styles.workHeaderBlock, { borderBottomColor: palette.border }]}>
               <View style={styles.workRow}>
@@ -292,6 +380,31 @@ const styles = StyleSheet.create({
   workHeaderBlock: {
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  savedSectionBlock: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  savedSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  viewAllBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: LIQUID_RADIUS,
+  },
+  savedRowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   listRow: {
     paddingVertical: 12,

@@ -246,6 +246,7 @@ export interface AutoScrollConfig {
   durationMinutes: number; // 0 = continuous loop
   loopAtEnd: boolean;
   randomOrder?: boolean;
+  bookmarksFirst?: boolean;
 }
 
 export type TtsTonePreset = 'deep-monk' | 'warm-baritone' | 'calm-natural';
@@ -266,6 +267,7 @@ export interface AppSettings {
   scrollBackdropEnabled?: boolean;
   pageArtworkOverrides?: Partial<Record<PageArtworkKey, ArtworkPresetId>>;
   autoScroll?: AutoScrollConfig;
+  onboardingCompleted?: boolean;
 }
 
 export interface ContentPack {

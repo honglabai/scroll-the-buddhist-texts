@@ -99,6 +99,9 @@ export interface AppStrings {
     searchCount: (n: number) => string;
     noResults: string;
     unitLabel: (n: number) => string;
+    savedSectionTitle: string;
+    savedSectionEmpty: string;
+    savedViewAll: string;
     traditions: {
       all: string;
       early_buddhism: string;
@@ -173,6 +176,7 @@ export interface AppStrings {
     sourcesTitle: string;
     sourcesBtn: (n: number) => string;
     privacyBtn: string;
+    replayTutorialBtn: string;
     backupTitle: string;
     backupDesc: string;
     exportBtn: string;
@@ -316,6 +320,8 @@ export interface AppStrings {
     loopHint: string;
     randomOrderLabel: string;
     randomOrderHint: string;
+    bookmarksFirstLabel: string;
+    bookmarksFirstHint: (savedCount: number) => string;
     hideControlsBtn: string;
     tapToRevealNote: string;
     wakeLockNote: string;
@@ -324,6 +330,22 @@ export interface AppStrings {
     stopBtn: string;
     runningBadge: string;
     finishedNotice: string;
+  };
+  onboarding: {
+    welcomeSub: string;
+    chooseLangTitle: string;
+    chooseLangDesc: string;
+    skipBtn: string;
+    prevBtn: string;
+    nextBtn: string;
+    startBtn: string;
+    stepIndicator: (current: number, total: number) => string;
+    slides: {
+      badge: string;
+      title: string;
+      desc: string;
+      items: { icon: string; label: string; detail: string }[];
+    }[];
   };
   topics: Record<string, string>;
 }
@@ -416,6 +438,9 @@ const KO_STRINGS: AppStrings = {
     searchCount: (n) => `검색 결과 ${n}건`,
     noResults: '일치하는 구절이 없습니다.',
     unitLabel: (n) => `${n}구절`,
+    savedSectionTitle: '내가 찜한 말씀',
+    savedSectionEmpty: '스크롤 화면에서 ♥ 찜을 누르면 여기에 먼저 모아볼 수 있습니다.',
+    savedViewAll: '전체 보기',
     traditions: {
       all: '전체',
       early_buddhism: '초기불교',
@@ -490,11 +515,12 @@ const KO_STRINGS: AppStrings = {
     },
     ttsPreviewBtn: '선택 음색 미리듣기',
     ttsPreviewSample: '자신 안에 있는 귀한 보물을 알지 못하면 밖에서만 찾게 된다.',
-    ttsBgmDucking: '낭독 중 배경음악 자동 줄임',
-    ttsBgmDuckingHint: '말씀 낭독이 나오는 동안 배경음악 볼륨을 부드럽게 낮춥니다.',
+    ttsBgmDucking: '은은한 배경음악 고정 유지',
+    ttsBgmDuckingHint: '말씀 낭독 중에도 배경음악 높낮이 변화 없이 부드럽고 낮게 유지합니다.',
     sourcesTitle: '출처 · 권리 · 개인정보',
     sourcesBtn: (n) => `수록 판본 출처 및 권리 안내 (${n}건)`,
     privacyBtn: '개인정보 처리방침 및 오픈소스 고지',
+    replayTutorialBtn: '앱 사용 튜토리얼 다시 보기',
     backupTitle: '데이터 백업 및 삭제',
     backupDesc: '모든 읽기 기록과 수행 일지는 기기 내부에만 저장되며, 외부 서버로 전송되지 않습니다.',
     exportBtn: 'JSON으로 내보내기 (백업)',
@@ -653,7 +679,7 @@ const KO_STRINGS: AppStrings = {
     bgmTurnOn: '배경음악 켜기',
     bgmTurnOff: '배경음악 끄기',
     like: '찜',
-    note: '기록',
+    note: '메모',
     listen: '낭독',
     study: '원문',
     share: '공유',
@@ -683,6 +709,11 @@ const KO_STRINGS: AppStrings = {
     loopHint: '설정한 명상 시간이 남아 있으면 말씀을 계속 이어서 보여줍니다.',
     randomOrderLabel: '말씀 카드 랜덤 재생',
     randomOrderHint: '켜면 정해진 시간 동안 불교대전 말씀이 랜덤으로 나타납니다.',
+    bookmarksFirstLabel: '내가 찜한 말씀 먼저 듣기',
+    bookmarksFirstHint: (savedCount) =>
+      savedCount > 0
+        ? `켜면 저장한 말씀 ${savedCount}편을 먼저 보여준 뒤 나머지 말씀을 이어갑니다.`
+        : '스크롤 화면에서 말씀을 찜하면 명상 시 가장 먼저 만날 수 있습니다.',
     hideControlsBtn: '몰입',
     tapToRevealNote: '명상 중에는 모든 메뉴와 버튼이 숨겨지며, 화면을 한 번 터치하면 다시 나타납니다.',
     wakeLockNote: '명상하기가 실행되는 동안에는 화면이 꺼지지 않도록 유지합니다.',
@@ -691,6 +722,55 @@ const KO_STRINGS: AppStrings = {
     stopBtn: '명상 종료',
     runningBadge: '명상 중',
     finishedNotice: '설정한 명상 시간이 완료되었습니다.',
+  },
+  onboarding: {
+    welcomeSub: '만해 한용운의 『불교대전』 1,000편으로 여는 고요한 일상',
+    chooseLangTitle: '언어를 선택해 주세요',
+    chooseLangDesc: 'Select your preferred language. 언제든 우측 상단 개인설정에서 변경할 수 있습니다.',
+    skipBtn: '건너뛰기',
+    prevBtn: '이전',
+    nextBtn: '다음',
+    startBtn: '마음공덕 시작하기',
+    stepIndicator: (c, t) => `${c} / ${t}`,
+    slides: [
+      {
+        badge: '하단 메뉴 안내',
+        title: '오늘 · 읽기 계획 · 서재',
+        desc: '하루의 말씀부터 나만의 찜 보관함까지 한눈에 이어집니다.',
+        items: [
+          { icon: 'heart-outline', label: '오늘', detail: '오늘의 『불교대전』 이어 읽기와 주제별 사유를 시작합니다.' },
+          { icon: 'book-outline', label: '읽기 계획', detail: '7·9·30·100일 읽기 계획과 3분 호흡 타이머로 꾸준히 수행합니다.' },
+          { icon: 'library-outline', label: '서재', detail: '내가 찜한 말씀을 가장 먼저 확인하고, 아래에서 불교대전 전 9품을 탐색합니다.' },
+        ],
+      },
+      {
+        badge: '스크롤 & 우측 버튼',
+        title: '위로 스와이프하며 말씀 만나기',
+        desc: '화면 오른쪽 버튼으로 말씀 나누기부터 낭독·원문 탐구까지 바로 실행하세요.',
+        items: [
+          { icon: 'share-social-outline', label: '공유 · 음악 · 낭독', detail: '배경 그대로 이미지 공유, 은은한 배경음악 켜기/끄기, 고승 보이스 낭독을 제어합니다.' },
+          { icon: 'heart-outline', label: '찜 · 메모 · 원문', detail: '마음에 남은 말씀을 찜하고, 비공개 메모를 남기며, 1914 원문과 해설을 살핍니다.' },
+        ],
+      },
+      {
+        badge: '하단 가운데 · 명상하기',
+        title: '온전한 몰입의 명상 시간',
+        desc: '하단 가운데 명상하기 버튼으로 나만의 시간과 방식을 설정할 수 있습니다.',
+        items: [
+          { icon: 'flower-outline', label: '시간 · 음악 · 낭독 · 찜 우선', detail: '명상 시간, 낭독 후 대기(기본 5초), 찜한 말씀 먼저 듣기 옵션을 고릅니다.' },
+          { icon: 'eye-off-outline', label: '화면 터치로 메뉴 숨김/표시', detail: '명상 중에는 모든 버튼이 숨겨지며, 화면을 한 번 터치하면 다시 나타납니다.' },
+        ],
+      },
+      {
+        badge: '우측 상단 · 개인설정',
+        title: '언어와 테마도 간편하게',
+        desc: '어느 화면에서나 우측 상단 사람 모양 아이콘을 눌러 설정을 바꿀 수 있습니다.',
+        items: [
+          { icon: 'language-outline', label: '한국어 / English 전환', detail: '개인설정 상단에서 앱과 경전 언어를 즉시 바꿀 수 있습니다.' },
+          { icon: 'contrast-outline', label: '라이트 · 다크 테마 & 배경', detail: '한지 라이트·수묵 다크 모드와 페이지별 배경 이미지를 취향에 맞게 저장합니다.' },
+        ],
+      },
+    ],
   },
   topics: {
     마음: '마음',
@@ -837,6 +917,9 @@ const EN_STRINGS: AppStrings = {
     searchCount: (n) => `${n} results found`,
     noResults: 'No matching passages found.',
     unitLabel: (n) => `${n} passages`,
+    savedSectionTitle: 'Saved Passages',
+    savedSectionEmpty: 'Tap the heart button on Scroll to see your favorite passages right here first.',
+    savedViewAll: 'View All',
     traditions: {
       all: 'All',
       early_buddhism: 'Early Buddhism',
@@ -911,11 +994,12 @@ const EN_STRINGS: AppStrings = {
     },
     ttsPreviewBtn: 'Preview Selected Voice',
     ttsPreviewSample: 'If you do not recognize the treasure within yourself, you will keep searching outside.',
-    ttsBgmDucking: 'Lower BGM While Reading',
-    ttsBgmDuckingHint: 'Gently lowers background music volume during spoken narration.',
+    ttsBgmDucking: 'Steady Soft Background Music',
+    ttsBgmDuckingHint: 'Keeps background music smoothly low without volume jumps during narration.',
     sourcesTitle: 'Sources · Rights · Privacy',
     sourcesBtn: (n) => `Scripture Sources & Licenses (${n})`,
     privacyBtn: 'Privacy Policy & Open Source Notices',
+    replayTutorialBtn: 'Replay App Tutorial',
     backupTitle: 'Backup & Data Removal',
     backupDesc: 'All reading logs and journal notes stay strictly on your device and are never sent to external servers.',
     exportBtn: 'Export JSON Backup',
@@ -1074,7 +1158,7 @@ const EN_STRINGS: AppStrings = {
     bgmTurnOn: 'Turn on background music',
     bgmTurnOff: 'Turn off background music',
     like: 'Like',
-    note: 'Note',
+    note: 'Memo',
     listen: 'Listen',
     study: 'Study',
     share: 'Share',
@@ -1104,6 +1188,11 @@ const EN_STRINGS: AppStrings = {
     loopHint: 'Keeps advancing through passages while remaining time lasts.',
     randomOrderLabel: 'Random Passage Order',
     randomOrderHint: 'Shows passages in shuffled random order during meditation.',
+    bookmarksFirstLabel: 'Play Saved Passages First',
+    bookmarksFirstHint: (savedCount) =>
+      savedCount > 0
+        ? `Plays your ${savedCount} saved passages first before continuing through the canon.`
+        : 'Save passages with the heart button on Scroll to hear them first in meditation.',
     hideControlsBtn: 'Zen View',
     tapToRevealNote: 'All buttons and menus hide during meditation. Tap anywhere once to reveal them.',
     wakeLockNote: 'Keeps your screen awake automatically while meditation is active.',
@@ -1112,6 +1201,55 @@ const EN_STRINGS: AppStrings = {
     stopBtn: 'End Meditation',
     runningBadge: 'Meditating',
     finishedNotice: 'Your meditation session has finished.',
+  },
+  onboarding: {
+    welcomeSub: 'Daily serenity with 1,000 passages from Master Han Yong-un’s Bulgyodaejeon',
+    chooseLangTitle: 'Choose Your Language',
+    chooseLangDesc: 'You can switch language anytime in Profile Settings at the top right.',
+    skipBtn: 'Skip',
+    prevBtn: 'Back',
+    nextBtn: 'Next',
+    startBtn: 'Begin Mindful Merit',
+    stepIndicator: (c, t) => `${c} / ${t}`,
+    slides: [
+      {
+        badge: 'Navigation Guide',
+        title: 'Today · Plans · Library',
+        desc: 'Everything from today’s reading to your saved passages in one calm flow.',
+        items: [
+          { icon: 'heart-outline', label: 'Today', detail: 'Resume your Bulgyodaejeon journey or explore passages by topic.' },
+          { icon: 'book-outline', label: 'Plans', detail: 'Follow 7, 9, 30, or 100-day plans with a quiet 3-minute breath timer.' },
+          { icon: 'library-outline', label: 'Library', detail: 'View your saved passages first at the top, followed by all 9 parts of the canon.' },
+        ],
+      },
+      {
+        badge: 'Scroll & Action Rail',
+        title: 'Swipe Up Through Teachings',
+        desc: 'Use the right-side controls to share, listen, save, take notes, and study.',
+        items: [
+          { icon: 'share-social-outline', label: 'Share · Music · Listen', detail: 'Share clean passage cards, toggle soft background music, and play voice narration.' },
+          { icon: 'heart-outline', label: 'Like · Memo · Study', detail: 'Bookmark favorites, jot private memos locally, and explore commentaries & originals.' },
+        ],
+      },
+      {
+        badge: 'Center Tab · Meditate',
+        title: 'Distraction-Free Meditation',
+        desc: 'Tap Meditate in the bottom center to customize your contemplative session.',
+        items: [
+          { icon: 'flower-outline', label: 'Timer · Music · Narration · Saved First', detail: 'Set duration, post-narration pause (default 5s), and optionally play saved passages first.' },
+          { icon: 'eye-off-outline', label: 'Tap Once to Reveal Controls', detail: 'All buttons hide during meditation so only the teaching remains. Tap anywhere to show controls.' },
+        ],
+      },
+      {
+        badge: 'Top Right · Profile Settings',
+        title: 'Language & Appearance',
+        desc: 'Tap the profile icon at the top right on any screen to customize your experience.',
+        items: [
+          { icon: 'language-outline', label: 'Korean / English', detail: 'Switch app and scripture language instantly right at the top of settings.' },
+          { icon: 'contrast-outline', label: 'Light · Dark Theme & Art', detail: 'Pick System, Paper Light, or Ink Dark mode and personalize page artwork.' },
+        ],
+      },
+    ],
   },
   topics: {
     마음: 'Mind',

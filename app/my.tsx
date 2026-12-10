@@ -63,6 +63,7 @@ export default function MyScreen() {
     updateScrollBackdrop,
     updateAutoScrollConfig,
     startAutoScroll,
+    openOnboardingTutorial,
     exportBackup,
     importBackup,
     wipeAllPersonalData,
@@ -170,6 +171,69 @@ export default function MyScreen() {
           cardBorder={palette.border}
         />
 
+        {/* Language Selector (한국어 / English) — Top Priority */}
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
+          <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.my.languageTitle}</Text>
+          <View style={styles.rowGap}>
+            {(
+              [
+                { id: 'ko', label: strings.my.koreanLabel },
+                { id: 'en', label: strings.my.englishLabel },
+              ] as { id: AppLanguage; label: string }[]
+            ).map((langOpt) => {
+              const active = appLanguage === langOpt.id;
+              return (
+                <Pressable
+                  key={langOpt.id}
+                  onPress={() => setAppLanguage(langOpt.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={langOpt.label}
+                  style={[
+                    styles.choiceBtn,
+                    getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
+                  ]}
+                >
+                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
+                    {langOpt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Appearance / Light & Dark Theme — Top Priority */}
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
+          <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.my.themeTitle}</Text>
+          <View style={styles.rowGap}>
+            {(
+              [
+                { id: 'system', label: strings.my.themeSystem },
+                { id: 'light', label: strings.my.themeLight },
+                { id: 'dark', label: strings.my.themeDark },
+              ] as { id: ThemeMode; label: string }[]
+            ).map((t) => {
+              const active = settings.themeMode === t.id;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => updateThemeMode(t.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.label}
+                  style={[
+                    styles.choiceBtn,
+                    getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
+                  ]}
+                >
+                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontSize: 12, fontWeight: '600' }}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Per-Page Background Artwork Management */}
         <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
           <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.artwork.perPageBgTitle}</Text>
@@ -210,37 +274,6 @@ export default function MyScreen() {
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={14} color={palette.textSecondary} />
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Language Selector (한국어 / English) */}
-        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
-          <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.my.languageTitle}</Text>
-          <View style={styles.rowGap}>
-            {(
-              [
-                { id: 'ko', label: strings.my.koreanLabel },
-                { id: 'en', label: strings.my.englishLabel },
-              ] as { id: AppLanguage; label: string }[]
-            ).map((langOpt) => {
-              const active = appLanguage === langOpt.id;
-              return (
-                <Pressable
-                  key={langOpt.id}
-                  onPress={() => setAppLanguage(langOpt.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={langOpt.label}
-                  style={[
-                    styles.choiceBtn,
-                    getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontWeight: '700', fontSize: 13 }}>
-                    {langOpt.label}
-                  </Text>
                 </Pressable>
               );
             })}
@@ -364,36 +397,6 @@ export default function MyScreen() {
           </View>
         </View>
 
-        {/* Theme */}
-        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
-          <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>{strings.my.themeTitle}</Text>
-          <View style={styles.rowGap}>
-            {(
-              [
-                { id: 'system', label: strings.my.themeSystem },
-                { id: 'light', label: strings.my.themeLight },
-                { id: 'dark', label: strings.my.themeDark },
-              ] as { id: ThemeMode; label: string }[]
-            ).map((t) => {
-              const active = settings.themeMode === t.id;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => updateThemeMode(t.id)}
-                  style={[
-                    styles.choiceBtn,
-                    getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFFFFF' : palette.textPrimary, fontSize: 12, fontWeight: '600' }}>
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
         {/* Accessibility & TTS */}
         <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
           <View style={styles.rowBetween}>
@@ -479,7 +482,7 @@ export default function MyScreen() {
               </Text>
             </View>
             <Switch
-              value={settings.ttsBgmDucking ?? true}
+              value={settings.ttsBgmDucking ?? false}
               onValueChange={updateTtsBgmDucking}
               trackColor={{ false: palette.border, true: palette.coral }}
             />
@@ -512,8 +515,8 @@ export default function MyScreen() {
             {strings.autoScroll.postTtsDelayLabel}
           </Text>
           <View style={styles.rowGap}>
-            {[1, 2, 3, 5, 8].map((sec) => {
-              const active = (settings.autoScroll?.postTtsDelaySec ?? 3) === sec;
+            {[1, 3, 5, 8, 10, 15].map((sec) => {
+              const active = (settings.autoScroll?.postTtsDelaySec ?? 5) === sec;
               return (
                 <Pressable
                   key={`post-${sec}`}
@@ -598,6 +601,22 @@ export default function MyScreen() {
           <View style={[styles.rowBetween, { marginTop: 6 }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
+                {strings.autoScroll.bookmarksFirstLabel}
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {strings.autoScroll.bookmarksFirstHint(bookmarks.length)}
+              </Text>
+            </View>
+            <Switch
+              value={Boolean(settings.autoScroll?.bookmarksFirst)}
+              onValueChange={(val) => updateAutoScrollConfig({ bookmarksFirst: val, configured: true })}
+              trackColor={{ false: palette.border, true: palette.coral }}
+            />
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 6 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.textPrimary, fontWeight: '600' }}>
                 {strings.autoScroll.randomOrderLabel}
               </Text>
               <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
@@ -666,6 +685,15 @@ export default function MyScreen() {
               </Text>
             </Pressable>
           </View>
+          <Pressable
+            onPress={openOnboardingTutorial}
+            accessibilityRole="button"
+            style={[styles.actionBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+          >
+            <Text style={{ color: palette.coral, fontWeight: '700', fontSize: 13 }}>
+              {strings.my.replayTutorialBtn}
+            </Text>
+          </Pressable>
         </View>
 
         {/* Backup & Delete */}

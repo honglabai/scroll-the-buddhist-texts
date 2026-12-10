@@ -89,7 +89,6 @@ export function VerseCard({
   onToggleTts,
 }: VerseCardProps) {
   const [longReadOpen, setLongReadOpen] = useState(false);
-  const [showFullTranslation, setShowFullTranslation] = useState(false);
 
   const strings = getStrings(appLanguage);
   const baseFontSize = getFontSize(fontScaleLevel);
@@ -109,12 +108,8 @@ export function VerseCard({
 
   const hasParaphrase = Boolean(item.segmentText?.paraphrase?.trim());
   const fullTranslationText = item.segmentText?.text ?? strings.card.missingEditionText;
-  const primaryQuoteText =
-    !showFullTranslation && item.segmentText?.paraphrase
-      ? item.segmentText.paraphrase
-      : fullTranslationText;
+  const primaryQuoteText = item.segmentText?.paraphrase || fullTranslationText;
 
-  const isVeryLong = primaryQuoteText.length > 130 || primaryQuoteText.includes('\n');
   const displayFontSize =
     primaryQuoteText.length <= 42
       ? Math.min(27, baseFontSize + 2)
@@ -162,25 +157,7 @@ export function VerseCard({
         />
       )}
 
-      {/* Discreet Counter + Draft Status Pill below Floating Top Bar */}
-      {!immersive && (
-        <View pointerEvents="none" style={[styles.cardTopOverlayRow, { top: topHeaderClearance + 2 }]}>
-          <View style={[styles.counterBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]}>
-            <Text style={[styles.counterBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
-              {index + 1} / {total}
-            </Text>
-          </View>
-          {hasParaphrase && (
-            <View style={[styles.draftBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]}>
-              <Text style={[styles.draftBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>
-                {strings.shortCard.draftBadge}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* Full-Screen Content Stage */}
+      {/* Full-Screen Content Stage (Strictly centered horizontally to match Meditation view) */}
       <View
         style={[
           styles.contentStage,
@@ -192,7 +169,9 @@ export function VerseCard({
                 paddingBottom: 24,
               }
             : {
-                paddingTop: topHeaderClearance + 42,
+                paddingLeft: 56,
+                paddingRight: 56,
+                paddingTop: topHeaderClearance + 22,
                 paddingBottom: bottomInset + 36,
               },
         ]}
@@ -247,38 +226,6 @@ export function VerseCard({
           >
             {sourceRef}
           </Text>
-
-          {/* Quick Inline Expansion Chips (Full Translation / Full Modal / Original Text) */}
-          {!immersive && (
-            <View style={styles.inlineToggleRow}>
-              {hasParaphrase && (
-                <Pressable
-                  onPress={() => setShowFullTranslation((v) => !v)}
-                  accessibilityRole="button"
-                  style={[styles.inlineChip, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
-                >
-                  <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
-                    {showFullTranslation
-                      ? strings.shortCard.hideFullTranslation
-                      : strings.shortCard.fullTranslation}
-                  </Text>
-                </Pressable>
-              )}
-              {(isVeryLong || Boolean(item.originalText)) && (
-                <Pressable
-                  onPress={() => setLongReadOpen(true)}
-                  accessibilityRole="button"
-                  style={[styles.inlineChip, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
-                >
-                  <Text style={[styles.inlineChipText, OUTLINED_WHITE_TEXT_STYLE]}>
-                    {item.originalText
-                      ? strings.shortCard.originalLabel
-                      : strings.scrollUi.fullScreenView}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
         </View>
 
         {/* Bottom-Center Next Passage / Vertical Swipe Affordance above Transparent Tab Bar */}
@@ -297,7 +244,7 @@ export function VerseCard({
         )}
       </View>
 
-      {/* Right-Side Vertical Viral & Engagement Rail (Music Toggle at Top) */}
+      {/* Right-Side Vertical Action Rail (공유 → 음악 → 낭독 → 찜 → 메모 → 원문) */}
       {!immersive && (
         <View
           style={[
@@ -308,6 +255,15 @@ export function VerseCard({
             },
           ]}
         >
+        <ShortsActionButton
+          icon="share-social-outline"
+          label={strings.shortCard.share}
+          iconColor="#FFFFFF"
+          compact={isCompact}
+          onPress={onOpenViralCard}
+          accessibilityLabel={strings.card.forward}
+        />
+
         {onToggleBgm && (
           <ShortsActionButton
             icon={isBgmEnabled ? 'musical-notes' : 'volume-mute-outline'}
@@ -318,6 +274,16 @@ export function VerseCard({
             accessibilityLabel={isBgmEnabled ? strings.shortCard.bgmTurnOff : strings.shortCard.bgmTurnOn}
           />
         )}
+
+        <ShortsActionButton
+          icon={isTtsActive ? 'stop-circle' : 'volume-medium-outline'}
+          label={strings.shortCard.listen}
+          iconColor={isTtsActive ? '#FF7566' : '#FFFFFF'}
+          dimmed={!ttsAllowed}
+          compact={isCompact}
+          onPress={() => onToggleTts(primaryQuoteText)}
+          accessibilityLabel={isTtsActive ? strings.card.ttsStop : strings.card.ttsPlay}
+        />
 
         <ShortsActionButton
           icon={isBookmarked ? 'heart' : 'heart-outline'}
@@ -340,31 +306,12 @@ export function VerseCard({
         />
 
         <ShortsActionButton
-          icon={isTtsActive ? 'stop-circle' : 'volume-medium-outline'}
-          label={strings.shortCard.listen}
-          iconColor={isTtsActive ? '#FF7566' : '#FFFFFF'}
-          dimmed={!ttsAllowed}
-          compact={isCompact}
-          onPress={() => onToggleTts(primaryQuoteText)}
-          accessibilityLabel={isTtsActive ? strings.card.ttsStop : strings.card.ttsPlay}
-        />
-
-        <ShortsActionButton
           icon="book-outline"
           label={strings.shortCard.study}
           iconColor="#FFFFFF"
           compact={isCompact}
           onPress={onOpenStudy}
           accessibilityLabel={strings.study.title}
-        />
-
-        <ShortsActionButton
-          icon="share-social-outline"
-          label={strings.shortCard.share}
-          iconColor="#FFFFFF"
-          compact={isCompact}
-          onPress={onOpenViralCard}
-          accessibilityLabel={strings.card.forward}
         />
 
         <View style={[styles.percentBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]} accessibilityLabel={`${progressPct}%`}>
@@ -535,40 +482,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
-  cardTopOverlayRow: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  counterBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-  },
-  counterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  draftBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-  },
-  draftBadgeText: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 10,
-    fontWeight: '600',
-  },
   contentStage: {
     flex: 1,
-    paddingLeft: 18,
-    paddingRight: 72,
+    paddingLeft: 56,
+    paddingRight: 56,
     paddingTop: 6,
     paddingBottom: 38,
     justifyContent: 'center',
@@ -599,27 +516,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 2,
   },
-  inlineToggleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  inlineChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: LIQUID_RADIUS,
-  },
-  inlineChipText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
   bottomSwipeCue: {
     position: 'absolute',
-    left: 18,
-    right: 72,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
@@ -631,7 +531,7 @@ const styles = StyleSheet.create({
   },
   rightViralRail: {
     position: 'absolute',
-    right: 10,
+    right: 8,
     alignItems: 'center',
     zIndex: 10,
   },
