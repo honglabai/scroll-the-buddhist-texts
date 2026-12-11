@@ -18,7 +18,7 @@ const LANDING_BUDDHA_SRC = require('../../assets/images/bd-buddha.jpg');
  * Full-bleed 9:16 branded launch landing screen featuring the meditating Buddha
  * and pink lotus pond artwork, fading gracefully into the app once ready.
  */
-export function LaunchSplashOverlay() {
+export function LaunchSplashOverlay({ onFinish }: { onFinish?: () => void }) {
   const { ready, appLanguage, strings, reduceMotionEffective } = useApp();
   const [visible, setVisible] = useState(true);
   const [opacity] = useState(() => new Animated.Value(1));
@@ -36,11 +36,12 @@ export function LaunchSplashOverlay() {
         useNativeDriver: Platform.OS !== 'web',
       }).start(() => {
         setVisible(false);
+        onFinish?.();
       });
     }, holdMs);
 
     return () => clearTimeout(timer);
-  }, [ready, visible, reduceMotionEffective, opacity]);
+  }, [ready, visible, reduceMotionEffective, opacity, onFinish]);
 
   if (!visible) return null;
 
@@ -58,7 +59,10 @@ export function LaunchSplashOverlay() {
       <Pressable
         style={styles.stage}
         onPress={() => {
-          if (ready) setVisible(false);
+          if (ready) {
+            setVisible(false);
+            onFinish?.();
+          }
         }}
         accessibilityRole="button"
         accessibilityLabel={strings.appName}

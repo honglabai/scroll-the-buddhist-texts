@@ -1,6 +1,6 @@
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchSplashOverlay } from '../src/components/LaunchSplashOverlay';
 import { OnboardingTutorialModal } from '../src/components/OnboardingTutorialModal';
@@ -11,6 +11,7 @@ function RootNavigator() {
   const router = useRouter();
   const pathname = usePathname();
   const handledLaunchRef = useRef(false);
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
     if (!ready || handledLaunchRef.current) return;
@@ -29,8 +30,8 @@ function RootNavigator() {
         <Stack.Screen name="saved" />
         <Stack.Screen name="my" />
       </Stack>
-      <OnboardingTutorialModal />
-      <LaunchSplashOverlay />
+      {splashDone && <OnboardingTutorialModal />}
+      <LaunchSplashOverlay onFinish={() => setSplashDone(true)} />
     </>
   );
 }
