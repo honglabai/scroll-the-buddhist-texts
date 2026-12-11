@@ -116,15 +116,15 @@ export function VerseCard({
       : primaryQuoteText.length <= 95
         ? Math.min(31, baseFontSize + 6)
         : primaryQuoteText.length <= 150
-          ? Math.max(21, Math.min(26, baseFontSize + 2))
-          : Math.max(18, Math.min(22, baseFontSize - 1))
+          ? Math.max(19, Math.min(26, baseFontSize + 2))
+          : Math.max(16, Math.min(22, baseFontSize - 1))
     : primaryQuoteText.length <= 42
-      ? Math.min(27, baseFontSize + 2)
+      ? Math.min(28, baseFontSize + 2)
       : primaryQuoteText.length <= 95
-        ? Math.min(23, baseFontSize - 1)
+        ? Math.min(24, baseFontSize - 1)
         : primaryQuoteText.length <= 150
-          ? Math.max(15, Math.min(18, baseFontSize - 4))
-          : 14;
+          ? Math.max(13, Math.min(20, baseFontSize - 4))
+          : Math.max(12, baseFontSize - 6);
   const displayLineHeight = Math.round(
     displayFontSize * Math.min(immersive ? 1.46 : 1.5, Math.max(1.36, lineHeightMultiplier))
   );

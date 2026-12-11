@@ -53,11 +53,11 @@ export const DARK_PALETTE: ThemePalette = {
 };
 
 export const FONT_SCALE_MAP: Record<FontScaleLevel, number> = {
-  1: 18,
-  2: 21,
-  3: 24,
-  4: 28,
-  5: 34,
+  1: 16,
+  2: 18,
+  3: 20,
+  4: 22,
+  5: 24,
 };
 
 export const MIN_TOUCH_SIZE = 44;
@@ -185,5 +185,5 @@ export const OUTLINED_WHITE_TEXT_STYLE: TextStyle = Platform.select({
 }) as TextStyle;
 
 export function getFontSize(level: FontScaleLevel): number {
-  return FONT_SCALE_MAP[level] ?? 24;
+  return FONT_SCALE_MAP[level] ?? 20;
 }
