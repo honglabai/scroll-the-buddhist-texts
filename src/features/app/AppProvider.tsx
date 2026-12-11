@@ -27,6 +27,7 @@ import type {
   SegmentText,
   ThemeMode,
   TtsTonePreset,
+  VerseAlarm,
   Work,
 } from '../../domain/types';
 import {
@@ -36,7 +37,15 @@ import {
   getStrings,
   type AppStrings,
 } from '../../i18n/strings';
-import { cancelPlanReminder, scheduleDailyPlanReminder } from '../../services/notificationService';
+import {
+  cancelPlanReminder,
+  cancelVerseAlarmNotification,
+  findDueVerseAlarm,
+  formatAlarmTime,
+  scheduleDailyPlanReminder,
+  scheduleVerseAlarmNotification,
+  showWebVerseNotification,
+} from '../../services/notificationService';
 import { shareVerse } from '../../services/shareService';
 import { speakSegment, stopSpeaking } from '../../services/ttsService';
 
@@ -116,6 +125,20 @@ interface AppContextValue {
   completePlanDay: (planId: string, dayNumber: number, segmentIds: string[]) => Promise<void>;
   togglePlanReminder: (planId: string, enabled: boolean, hour: number, minute: number) => Promise<string | undefined>;
 
+  verseAlarms: VerseAlarm[];
+  activeAlarmTrigger: { alarm: VerseAlarm; item: FeedItem } | null;
+  upsertVerseAlarm: (params: {
+    id?: string;
+    segmentId: string;
+    hour: number;
+    minute: number;
+    enabled?: boolean;
+  }) => Promise<VerseAlarm>;
+  toggleVerseAlarm: (alarmId: string, enabled: boolean) => Promise<void>;
+  deleteVerseAlarm: (alarmId: string) => Promise<void>;
+  dismissActiveAlarm: () => void;
+  triggerVerseAlarmPreview: (alarm: VerseAlarm) => Promise<void>;
+
   toggleTts: (item: FeedItem, spokenText?: string) => Promise<string | undefined>;
   stopTts: () => Promise<void>;
   previewTtsVoice: (toneOverride?: TtsTonePreset) => Promise<string | undefined>;
@@ -187,6 +210,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [autoScrollSetupOpen, setAutoScrollSetupOpen] = useState(false);
   const [meditationHudVisible, setMeditationHudVisible] = useState(false);
   const meditationImmersive = autoScrollRunning && !meditationHudVisible;
+  const [activeAlarmTrigger, setActiveAlarmTrigger] = useState<{ alarm: VerseAlarm; item: FeedItem } | null>(null);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [isStandalonePwa, setIsStandalonePwa] = useState(false);
 
@@ -787,6 +811,213 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [appLanguage, plans, strings.practice.title]
   );
 
+  const verseAlarms = useMemo(() => settings.verseAlarms ?? [], [settings.verseAlarms]);
+
+  const resolveFeedItemBySegmentId = useCallback(
+    async (segmentId: string): Promise<FeedItem | null> => {
+      const fromFeed = feedItems.find((fi) => fi.segment.id === segmentId);
+      if (fromFeed) return fromFeed;
+
+      const repo = repoRef.current;
+      const seg = await repo.getSegmentById(segmentId);
+      if (!seg) return null;
+      const work = allWorks.find((w) => w.id === seg.workId);
+      if (!work) return null;
+      const eds = allEditions.filter((e) => e.workId === work.id);
+      const preferred =
+        eds.find((e) => e.lang === appLanguage) ?? eds.find((e) => !e.isOriginal) ?? eds[0];
+      if (!preferred) return null;
+      const [st, orig, rights] = await Promise.all([
+        repo.getSegmentText(seg.id, preferred.id),
+        repo.getOriginalTextForSegment(seg.id, work.id),
+        repo.getRightsForEdition(preferred.id),
+      ]);
+      return {
+        segment: seg,
+        work,
+        edition: preferred,
+        segmentText: st,
+        originalText: orig?.segmentText,
+        originalEdition: orig?.edition,
+        rights,
+      };
+    },
+    [allEditions, allWorks, appLanguage, feedItems]
+  );
+
+  const upsertVerseAlarm = useCallback(
+    async (params: {
+      id?: string;
+      segmentId: string;
+      hour: number;
+      minute: number;
+      enabled?: boolean;
+    }): Promise<VerseAlarm> => {
+      const existingList = settings.verseAlarms ?? [];
+      const existing = params.id
+        ? existingList.find((a) => a.id === params.id)
+        : existingList.find((a) => a.segmentId === params.segmentId);
+      const alarm: VerseAlarm = {
+        id: existing?.id ?? `valarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        segmentId: params.segmentId,
+        hour: ((Math.floor(params.hour) % 24) + 24) % 24,
+        minute: ((Math.floor(params.minute) % 60) + 60) % 60,
+        enabled: params.enabled ?? true,
+        // Clear lastTriggeredDate if time changed so user can test/receive it today
+        lastTriggeredDate:
+          existing && existing.hour === params.hour && existing.minute === params.minute
+            ? existing.lastTriggeredDate
+            : undefined,
+      };
+
+      const nextList = existing
+        ? existingList.map((a) => (a.id === alarm.id ? alarm : a))
+        : [alarm, ...existingList];
+
+      const nextSettings: AppSettings = { ...settings, verseAlarms: nextList };
+      setSettings(nextSettings);
+      await repoRef.current.saveSettings(nextSettings);
+
+      const resolved = await resolveFeedItemBySegmentId(alarm.segmentId);
+      const quoteBody = (
+        resolved?.segmentText?.paraphrase ??
+        resolved?.segmentText?.text ??
+        strings.verseAlarm.popupTitle
+      ).slice(0, 120);
+      const sourceLabel = resolved
+        ? getLocalizedSourceRef(resolved.segment, appLanguage)
+        : strings.appName;
+
+      if (alarm.enabled) {
+        await scheduleVerseAlarmNotification({
+          alarmId: alarm.id,
+          title: `${strings.appName} · ${formatAlarmTime(alarm.hour, alarm.minute)}`,
+          body: `${quoteBody} (${sourceLabel})`,
+          hour: alarm.hour,
+          minute: alarm.minute,
+        });
+      } else {
+        await cancelVerseAlarmNotification(alarm.id);
+      }
+
+      return alarm;
+    },
+    [appLanguage, resolveFeedItemBySegmentId, settings, strings.appName, strings.verseAlarm.popupTitle]
+  );
+
+  const toggleVerseAlarm = useCallback(
+    async (alarmId: string, enabled: boolean) => {
+      const existingList = settings.verseAlarms ?? [];
+      const target = existingList.find((a) => a.id === alarmId);
+      if (!target) return;
+      const updated: VerseAlarm = { ...target, enabled };
+      const nextSettings: AppSettings = {
+        ...settings,
+        verseAlarms: existingList.map((a) => (a.id === alarmId ? updated : a)),
+      };
+      setSettings(nextSettings);
+      await repoRef.current.saveSettings(nextSettings);
+
+      if (enabled) {
+        const resolved = await resolveFeedItemBySegmentId(target.segmentId);
+        const quoteBody = (
+          resolved?.segmentText?.paraphrase ??
+          resolved?.segmentText?.text ??
+          strings.verseAlarm.popupTitle
+        ).slice(0, 120);
+        await scheduleVerseAlarmNotification({
+          alarmId: target.id,
+          title: `${strings.appName} · ${formatAlarmTime(target.hour, target.minute)}`,
+          body: quoteBody,
+          hour: target.hour,
+          minute: target.minute,
+        });
+      } else {
+        await cancelVerseAlarmNotification(alarmId);
+      }
+    },
+    [resolveFeedItemBySegmentId, settings, strings.appName, strings.verseAlarm.popupTitle]
+  );
+
+  const deleteVerseAlarm = useCallback(
+    async (alarmId: string) => {
+      const existingList = settings.verseAlarms ?? [];
+      const nextSettings: AppSettings = {
+        ...settings,
+        verseAlarms: existingList.filter((a) => a.id !== alarmId),
+      };
+      setSettings(nextSettings);
+      await repoRef.current.saveSettings(nextSettings);
+      await cancelVerseAlarmNotification(alarmId);
+    },
+    [settings]
+  );
+
+  const dismissActiveAlarm = useCallback(() => {
+    setActiveAlarmTrigger(null);
+  }, []);
+
+  const triggerVerseAlarmPreview = useCallback(
+    async (alarm: VerseAlarm) => {
+      const resolved = await resolveFeedItemBySegmentId(alarm.segmentId);
+      if (!resolved) return;
+      const quoteBody = (
+        resolved.segmentText?.paraphrase ??
+        resolved.segmentText?.text ??
+        strings.verseAlarm.popupTitle
+      ).slice(0, 120);
+      showWebVerseNotification({
+        title: `${strings.appName} · ${formatAlarmTime(alarm.hour, alarm.minute)}`,
+        body: quoteBody,
+        tag: `verse-alarm-${alarm.id}`,
+      });
+      setActiveAlarmTrigger({ alarm, item: resolved });
+    },
+    [resolveFeedItemBySegmentId, strings.appName, strings.verseAlarm.popupTitle]
+  );
+
+  // Periodic in-app & Web alarm scheduler check (every 15 seconds)
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const checkAlarms = async () => {
+      const currentSettings = settingsRef.current;
+      const due = findDueVerseAlarm(currentSettings.verseAlarms, new Date());
+      if (!due) return;
+
+      const todayKey = formatLocalDay(new Date());
+      const updatedAlarms = (currentSettings.verseAlarms ?? []).map((a) =>
+        a.id === due.id ? { ...a, lastTriggeredDate: todayKey } : a
+      );
+      const nextSettings: AppSettings = { ...currentSettings, verseAlarms: updatedAlarms };
+      setSettings(nextSettings);
+      await repoRef.current.saveSettings(nextSettings);
+
+      const resolved = await resolveFeedItemBySegmentId(due.segmentId);
+      if (!resolved) return;
+      const quoteBody = (
+        resolved.segmentText?.paraphrase ??
+        resolved.segmentText?.text ??
+        strings.verseAlarm.popupTitle
+      ).slice(0, 120);
+      showWebVerseNotification({
+        title: `${strings.appName} · ${formatAlarmTime(due.hour, due.minute)}`,
+        body: quoteBody,
+        tag: `verse-alarm-${due.id}`,
+      });
+      setActiveAlarmTrigger({ alarm: { ...due, lastTriggeredDate: todayKey }, item: resolved });
+    };
+
+    const interval = setInterval(() => {
+      void checkAlarms();
+    }, 15_000);
+    return () => clearInterval(interval);
+  }, [ready, resolveFeedItemBySegmentId, strings.appName, strings.verseAlarm.popupTitle]);
+
   const toggleTts = useCallback(
     async (item: FeedItem, spokenText?: string) => {
       if (ttsActiveSegmentId === item.segment.id) {
@@ -1159,6 +1390,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     getPlanItems,
     completePlanDay,
     togglePlanReminder,
+    verseAlarms,
+    activeAlarmTrigger,
+    upsertVerseAlarm,
+    toggleVerseAlarm,
+    deleteVerseAlarm,
+    dismissActiveAlarm,
+    triggerVerseAlarmPreview,
     toggleTts,
     stopTts,
     previewTtsVoice,

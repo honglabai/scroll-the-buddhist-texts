@@ -40,6 +40,12 @@ export interface AppStrings {
     savedRowTitle: string;
     savedRowSub: (saved: number, notes: number) => string;
     streakLabel: string;
+    dailyStudyTitle: string;
+    dailyStudyOrderBadge: (current: number, total: number) => string;
+    prevVerse: string;
+    nextVerse: string;
+    studyBtn: string;
+    openInScroll: string;
   };
   scrollUi: {
     langBadge: string;
@@ -130,6 +136,57 @@ export interface AppStrings {
     manualComplete: string;
     reminderLabel: string;
     reminderAlertTitle: string;
+    selectorTitle: string;
+    dayTabLabel: (days: number) => string;
+    dailyTargetLabel: (count: number) => string;
+    progressLabel: (done: number, total: number) => string;
+    dayCounter: (day: number, total: number) => string;
+    dayCompletedBadge: string;
+    dayInProgressBadge: string;
+    dayPassagesTitle: (day: number, count: number) => string;
+    completeDayBtn: (day: number) => string;
+    completedDayBtn: (day: number) => string;
+    showMorePassages: (remaining: number) => string;
+    showLessPassages: string;
+  };
+  verseAlarm: {
+    sectionTitle: string;
+    addBtn: string;
+    setForVerse: string;
+    alarmSetBadge: (time: string) => string;
+    emptyHint: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    timeLabel: string;
+    hourLabel: string;
+    minuteLabel: string;
+    presetsLabel: string;
+    saveBtn: string;
+    deleteBtn: string;
+    previewBtn: string;
+    popupBadge: string;
+    popupTitle: string;
+    popupStudyBtn: string;
+    popupListenBtn: string;
+    popupStopBtn: string;
+    popupCloseBtn: string;
+    savedToast: (time: string) => string;
+    webNote: string;
+  };
+  savedStudy: {
+    sectionTitle: string;
+    subtitle: (count: number) => string;
+    emptyTitle: string;
+    emptyHint: string;
+    goScrollBtn: string;
+    viewAllBtn: string;
+    studyBtn: string;
+    listenBtn: string;
+    stopBtn: string;
+    alarmBtn: string;
+    openScrollBtn: string;
+    showMore: (remaining: number) => string;
+    showLess: string;
   };
   saved: {
     title: string;
@@ -384,6 +441,12 @@ const KO_STRINGS: AppStrings = {
     savedRowTitle: '저장한 구절 및 수행 일지',
     savedRowSub: (saved, notes) => `찜한 구절 ${saved}편 · 비공개 기록 ${notes}편`,
     streakLabel: '읽은 구절',
+    dailyStudyTitle: '오늘의 한 문장 공부',
+    dailyStudyOrderBadge: (cur, tot) => `순차 공부 · ${cur} / ${tot}`,
+    prevVerse: '이전 문장',
+    nextVerse: '다음 문장',
+    studyBtn: '해설·원문 공부',
+    openInScroll: '스크롤로 이어보기',
   },
   scrollUi: {
     langBadge: 'KOR',
@@ -461,21 +524,72 @@ const KO_STRINGS: AppStrings = {
     },
   },
   practice: {
-    title: '수행과 읽기 계획',
-    subtitle: (c) => `경쟁이나 강요 없이, 스스로의 호흡에 맞추어 이어갑니다. (누적 읽은 구절 ${c}회)`,
+    title: '읽기 계획과 실천',
+    subtitle: (c) => `기간별 읽기 계획을 선택해 하루의 말씀을 차분히 실천합니다. (누적 ${c}회)`,
     timerTitle: '고요한 호흡 명상 타이머',
     timerDesc: '오늘 읽은 구절을 떠올리며 3분간 호흡을 살핍니다.',
     pause: '일시 정지',
     restart: '다시 시작',
     start: '명상 시작',
     reset: '초기화',
-    plansTitle: '읽기 계획 (7 / 30 / 100일)',
+    plansTitle: '읽기 계획 (7 / 9 / 30 / 100일)',
     daysUnit: '일',
-    startPlan: '계획 시작하기',
-    readDay: (d) => `${d}일차 읽기`,
-    manualComplete: '수동 완료',
+    startPlan: '이 계획 시작하기',
+    readDay: (d) => `${d}일차 스크롤 읽기`,
+    manualComplete: '실천 완료',
     reminderLabel: '매일 아침 08:00 알림 (선택)',
     reminderAlertTitle: '알림 안내',
+    selectorTitle: '기간별 읽기 계획 선택',
+    dayTabLabel: (days) => `${days}일`,
+    dailyTargetLabel: (count) => `하루 약 ${count}편`,
+    progressLabel: (done, total) => `${done} / ${total}일 실천`,
+    dayCounter: (day, total) => `${day}일차 / 전체 ${total}일`,
+    dayCompletedBadge: '실천 완료',
+    dayInProgressBadge: '실천 예정',
+    dayPassagesTitle: (day, count) => `${day}일차 실천 말씀 (${count}편)`,
+    completeDayBtn: (day) => `${day}일차 실천 완료`,
+    completedDayBtn: (day) => `${day}일차 완료됨`,
+    showMorePassages: (remaining) => `말씀 ${remaining}편 더 보기`,
+    showLessPassages: '접기',
+  },
+  verseAlarm: {
+    sectionTitle: '말씀 알람',
+    addBtn: '알람 설정',
+    setForVerse: '이 말씀 알람',
+    alarmSetBadge: (time) => `알람 ${time}`,
+    emptyHint: '원하는 시간에 오늘의 말씀이나 찜한 구절이 알람으로 뜨도록 지정해 보세요.',
+    modalTitle: '말씀 알람 설정',
+    modalSubtitle: '지정한 시간이 되면 선택한 말씀이 알람 화면으로 열립니다.',
+    timeLabel: '알람 시각',
+    hourLabel: '시',
+    minuteLabel: '분',
+    presetsLabel: '자주 쓰는 시각',
+    saveBtn: '알람 저장',
+    deleteBtn: '알람 삭제',
+    previewBtn: '알람 미리보기',
+    popupBadge: '지정된 말씀 알람',
+    popupTitle: '오늘의 말씀이 도착했습니다',
+    popupStudyBtn: '지금 공부하기',
+    popupListenBtn: '낭독 듣기',
+    popupStopBtn: '낭독 정지',
+    popupCloseBtn: '닫기',
+    savedToast: (time) => `${time} 말씀 알람을 저장했습니다.`,
+    webNote: '앱이 열려 있을 때와 브라우저 알림 허용 시 지정 시각에 말씀 알람이 뜹니다.',
+  },
+  savedStudy: {
+    sectionTitle: '찜한 구절 다시 공부하기',
+    subtitle: (count) => `마음에 담아둔 ${count}편의 말씀을 다시 읽고 깊이 사유해 보세요.`,
+    emptyTitle: '아직 찜한 구절이 없습니다',
+    emptyHint: '오늘의 말씀이나 스크롤 화면에서 ♥ 찜을 누르면 여기에서 다시 공부할 수 있습니다.',
+    goScrollBtn: '말씀 보러 가기',
+    viewAllBtn: '전체 보관함',
+    studyBtn: '공부하기',
+    listenBtn: '낭독',
+    stopBtn: '정지',
+    alarmBtn: '알람',
+    openScrollBtn: '스크롤',
+    showMore: (remaining) => `찜한 구절 ${remaining}편 더 보기`,
+    showLess: '접기',
   },
   saved: {
     title: '저장한 구절과 기록',
@@ -843,6 +957,12 @@ const EN_STRINGS: AppStrings = {
     savedRowTitle: 'Saved Verses & Journal',
     savedRowSub: (saved, notes) => `${saved} saved · ${notes} private notes`,
     streakLabel: 'Read count',
+    dailyStudyTitle: 'Daily One-Passage Study',
+    dailyStudyOrderBadge: (cur, tot) => `Sequential · ${cur} / ${tot}`,
+    prevVerse: 'Prev',
+    nextVerse: 'Next',
+    studyBtn: 'Study & Original',
+    openInScroll: 'Continue in Scroll',
   },
   scrollUi: {
     langBadge: 'ENG',
@@ -920,21 +1040,72 @@ const EN_STRINGS: AppStrings = {
     },
   },
   practice: {
-    title: 'Practice & Reading Plans',
-    subtitle: (c) => `Build a gentle daily reading rhythm at your own pace. (${c} passages read)`,
+    title: 'Reading Plans & Practice',
+    subtitle: (c) => `Choose a 7, 9, 30, or 100-day plan and practice step by step. (${c} read)`,
     timerTitle: 'Quiet Breath Timer',
     timerDesc: 'Sit quietly for 3 minutes and reflect on today’s passage.',
     pause: 'Pause',
     restart: 'Restart',
     start: 'Start Timer',
     reset: 'Reset',
-    plansTitle: 'Reading Plans (7 / 30 / 100 Days)',
+    plansTitle: 'Reading Plans (7 / 9 / 30 / 100 Days)',
     daysUnit: 'days',
-    startPlan: 'Start Plan',
-    readDay: (d) => `Read Day ${d}`,
+    startPlan: 'Start This Plan',
+    readDay: (d) => `Read Day ${d} in Scroll`,
     manualComplete: 'Mark Done',
     reminderLabel: 'Daily 08:00 AM Reminder (Optional)',
     reminderAlertTitle: 'Reminder Notice',
+    selectorTitle: 'Choose a Reading Plan',
+    dayTabLabel: (days) => `${days} Days`,
+    dailyTargetLabel: (count) => `~${count} passages/day`,
+    progressLabel: (done, total) => `${done} / ${total} days done`,
+    dayCounter: (day, total) => `Day ${day} of ${total}`,
+    dayCompletedBadge: 'Completed',
+    dayInProgressBadge: 'Upcoming',
+    dayPassagesTitle: (day, count) => `Day ${day} Passages (${count})`,
+    completeDayBtn: (day) => `Complete Day ${day}`,
+    completedDayBtn: (day) => `Day ${day} Completed`,
+    showMorePassages: (remaining) => `Show ${remaining} more passages`,
+    showLessPassages: 'Show less',
+  },
+  verseAlarm: {
+    sectionTitle: 'Verse Alarms',
+    addBtn: 'Set Alarm',
+    setForVerse: 'Verse Alarm',
+    alarmSetBadge: (time) => `Alarm ${time}`,
+    emptyHint: 'Schedule a time so your chosen teaching pops up as a calm daily alarm.',
+    modalTitle: 'Set Verse Alarm',
+    modalSubtitle: 'At your chosen time, this passage will open as a dedicated alarm card.',
+    timeLabel: 'Alarm Time',
+    hourLabel: 'Hour',
+    minuteLabel: 'Min',
+    presetsLabel: 'Quick Times',
+    saveBtn: 'Save Alarm',
+    deleteBtn: 'Remove Alarm',
+    previewBtn: 'Preview Alarm',
+    popupBadge: 'Scheduled Verse Alarm',
+    popupTitle: 'Your Scheduled Teaching Has Arrived',
+    popupStudyBtn: 'Study Now',
+    popupListenBtn: 'Listen',
+    popupStopBtn: 'Stop',
+    popupCloseBtn: 'Close',
+    savedToast: (time) => `Saved verse alarm for ${time}.`,
+    webNote: 'Appears in-app at the scheduled time and via browser notifications when permitted.',
+  },
+  savedStudy: {
+    sectionTitle: 'Review Saved Passages',
+    subtitle: (count) => `Revisit and study your ${count} saved passages anytime.`,
+    emptyTitle: 'No saved passages yet',
+    emptyHint: 'Tap Save on Today or Scroll to collect passages for deeper review here.',
+    goScrollBtn: 'Explore Passages',
+    viewAllBtn: 'All Saved',
+    studyBtn: 'Study',
+    listenBtn: 'Listen',
+    stopBtn: 'Stop',
+    alarmBtn: 'Alarm',
+    openScrollBtn: 'Scroll',
+    showMore: (remaining) => `Show ${remaining} more saved`,
+    showLess: 'Show less',
   },
   saved: {
     title: 'Saved Verses & Journal',

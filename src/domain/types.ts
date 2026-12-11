@@ -251,6 +251,15 @@ export interface AutoScrollConfig {
 
 export type TtsTonePreset = 'deep-monk' | 'warm-baritone' | 'calm-natural';
 
+export interface VerseAlarm {
+  id: string;
+  segmentId: string;
+  hour: number;
+  minute: number;
+  enabled: boolean;
+  lastTriggeredDate?: string; // YYYY-MM-DD local day when last fired
+}
+
 export interface AppSettings {
   appLanguage: AppLanguage;
   fontScaleLevel: FontScaleLevel;
@@ -267,6 +276,7 @@ export interface AppSettings {
   scrollBackdropEnabled?: boolean;
   pageArtworkOverrides?: Partial<Record<PageArtworkKey, ArtworkPresetId>>;
   autoScroll?: AutoScrollConfig;
+  verseAlarms?: VerseAlarm[];
   onboardingCompleted?: boolean;
 }
 

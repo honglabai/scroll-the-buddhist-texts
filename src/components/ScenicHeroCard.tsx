@@ -9,7 +9,7 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
-import { getLiquidGlassButtonStyle, LIQUID_RADIUS } from './theme';
+import { getLiquidGlassButtonStyle, KEEP_ALL_TEXT_PROPS, KEEP_ALL_TEXT_STYLE, LIQUID_RADIUS } from './theme';
 
 interface ScenicHeroCardProps {
   source: ImageSourcePropType;
@@ -88,11 +88,11 @@ export function ScenicHeroCard({
           </View>
 
           <View style={styles.bottomStack}>
-            <Text style={styles.heroTitle} numberOfLines={2}>
+            <Text style={[styles.heroTitle, KEEP_ALL_TEXT_STYLE]} numberOfLines={2} {...KEEP_ALL_TEXT_PROPS}>
               {title}
             </Text>
             {subtitle ? (
-              <Text style={styles.heroSub} numberOfLines={2}>
+              <Text style={[styles.heroSub, KEEP_ALL_TEXT_STYLE]} numberOfLines={2} {...KEEP_ALL_TEXT_PROPS}>
                 {subtitle}
               </Text>
             ) : null}

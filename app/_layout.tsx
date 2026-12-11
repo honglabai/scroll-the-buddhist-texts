@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchSplashOverlay } from '../src/components/LaunchSplashOverlay';
 import { OnboardingTutorialModal } from '../src/components/OnboardingTutorialModal';
+import { VerseAlarmPopup } from '../src/components/VerseAlarmPopup';
 import { AppProvider, useApp } from '../src/features/app/AppProvider';
 
 function RootNavigator() {
@@ -31,6 +32,7 @@ function RootNavigator() {
         <Stack.Screen name="my" />
       </Stack>
       {splashDone && <OnboardingTutorialModal />}
+      <VerseAlarmPopup />
       <LaunchSplashOverlay onFinish={() => setSplashDone(true)} />
     </>
   );

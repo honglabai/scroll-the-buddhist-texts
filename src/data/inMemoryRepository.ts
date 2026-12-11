@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     randomOrder: true,
     bookmarksFirst: false,
   },
+  verseAlarms: [],
   onboardingCompleted: false,
 };
 
