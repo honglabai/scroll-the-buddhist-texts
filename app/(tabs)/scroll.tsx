@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AutoScrollSetupModal } from '../../src/components/AutoScrollSetupModal';
+import { MeditationSlideStage } from '../../src/components/MeditationSlideStage';
 import { NoteModal } from '../../src/components/NoteModal';
 import { StudyModal } from '../../src/components/StudyModal';
 import { VerseCard } from '../../src/components/VerseCard';
@@ -93,7 +94,12 @@ export default function ScrollReaderScreen() {
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => bgmController.isEnabled());
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
-  const [meditationStep, setMeditationStep] = useState<{ seq: number; segmentId: string } | null>(null);
+  const [meditationStep, setMeditationStep] = useState<{
+    seq: number;
+    segmentId: string;
+    outgoingSegmentId?: string;
+    animId: number;
+  } | null>(null);
   const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
   const meditationDeckRef = useRef<MeditationDeck | null>(null);
@@ -175,6 +181,27 @@ export default function ScrollReaderScreen() {
 
   const activeMeditationItem =
     activeMeditationIndex >= 0 ? feedItems[activeMeditationIndex] : null;
+
+  const outgoingMeditationSegId =
+    autoScrollRunning &&
+    meditationStep &&
+    meditationStep.seq === meditationSessionSeq &&
+    meditationStep.outgoingSegmentId
+      ? meditationStep.outgoingSegmentId
+      : null;
+
+  const outgoingMeditationIndex = useMemo(() => {
+    if (!outgoingMeditationSegId) return -1;
+    return feedItems.findIndex((fi) => fi.segment.id === outgoingMeditationSegId);
+  }, [outgoingMeditationSegId, feedItems]);
+
+  const outgoingMeditationItem =
+    outgoingMeditationIndex >= 0 ? feedItems[outgoingMeditationIndex] : null;
+
+  const activeMeditationAnimId =
+    autoScrollRunning && meditationStep && meditationStep.seq === meditationSessionSeq
+      ? meditationStep.animId
+      : 0;
 
   useEffect(() => bgmController.subscribe(setBgmEnabled), []);
 
@@ -286,9 +313,24 @@ export default function ScrollReaderScreen() {
       setNoticeBanner(strings.autoScroll.finishedNotice);
       return;
     }
-    setMeditationStep({ seq: meditationSessionSeq, segmentId: nextSegId });
+    setMeditationStep((prev) => ({
+      seq: meditationSessionSeq,
+      segmentId: nextSegId,
+      outgoingSegmentId:
+        activeMeditationSegId && activeMeditationSegId !== nextSegId
+          ? activeMeditationSegId
+          : undefined,
+      animId: (prev?.animId ?? 0) + 1,
+    }));
     onSegmentFocused(nextSegId, nextIdx);
-  }, [feedItems, meditationSessionSeq, onSegmentFocused, stopAutoScroll, strings.autoScroll.finishedNotice]);
+  }, [
+    activeMeditationSegId,
+    feedItems,
+    meditationSessionSeq,
+    onSegmentFocused,
+    stopAutoScroll,
+    strings.autoScroll.finishedNotice,
+  ]);
 
   // Auto-Scroll: Per-card narration + delay + non-repeating advance loop
   // Both rendered card and spoken MP3 strictly use the exact same activeMeditationItem.
@@ -638,42 +680,81 @@ export default function ScrollReaderScreen() {
           </View>
         ) : autoScrollRunning && activeMeditationItem ? (
           <View style={styles.feedList}>
-            <VerseCard
-              key={activeMeditationItem.segment.id}
-              item={activeMeditationItem}
-              index={activeMeditationIndex}
-              total={feedItems.length}
+            <MeditationSlideStage
               cardHeight={feedHeight}
-              topInset={Math.max(insets.top, 10)}
-              bottomInset={68 + insets.bottom}
-              palette={palette}
-              appLanguage={appLanguage}
-              fontScaleLevel={settings.fontScaleLevel}
-              fontStyle={settings.fontStyle}
-              lineHeightMultiplier={settings.lineHeightMultiplier}
-              isBookmarked={bookmarkedIds.has(activeMeditationItem.segment.id)}
-              noteCount={noteCountMap.get(activeMeditationItem.segment.id) ?? 0}
-              isTtsActive={ttsActiveSegmentId === activeMeditationItem.segment.id}
-              isBgmEnabled={bgmEnabled}
-              scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
-              immersive={meditationImmersive}
-              canGoNext={feedItems.length > 1}
-              onNext={advanceMeditationNext}
-              onToggleBgm={() => bgmController.toggle()}
-              onToggleBookmark={() =>
-                toggleBookmark(
-                  activeMeditationItem.segment.id,
-                  activeMeditationItem.edition.id,
-                  strings.saved.defaultFolder
-                )
+              animId={activeMeditationAnimId}
+              reduceMotion={reduceMotionEffective}
+              outgoing={
+                outgoingMeditationItem ? (
+                  <VerseCard
+                    key={`out-${outgoingMeditationItem.segment.id}`}
+                    item={outgoingMeditationItem}
+                    index={outgoingMeditationIndex}
+                    total={feedItems.length}
+                    cardHeight={feedHeight}
+                    topInset={Math.max(insets.top, 10)}
+                    bottomInset={68 + insets.bottom}
+                    palette={palette}
+                    appLanguage={appLanguage}
+                    fontScaleLevel={settings.fontScaleLevel}
+                    fontStyle={settings.fontStyle}
+                    lineHeightMultiplier={settings.lineHeightMultiplier}
+                    isBookmarked={bookmarkedIds.has(outgoingMeditationItem.segment.id)}
+                    noteCount={noteCountMap.get(outgoingMeditationItem.segment.id) ?? 0}
+                    isTtsActive={false}
+                    isBgmEnabled={bgmEnabled}
+                    scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
+                    immersive={meditationImmersive}
+                    canGoNext={false}
+                    onNext={() => {}}
+                    onToggleBgm={() => {}}
+                    onToggleBookmark={() => {}}
+                    onOpenStudy={() => {}}
+                    onOpenNote={() => {}}
+                    onOpenViralCard={() => {}}
+                    onToggleTts={() => {}}
+                  />
+                ) : null
               }
-              onOpenStudy={() => setStudyItem(activeMeditationItem)}
-              onOpenNote={() => setNoteItem(activeMeditationItem)}
-              onOpenViralCard={() => setViralItem(activeMeditationItem)}
-              onToggleTts={async (spokenText) => {
-                const errMsg = await toggleTts(activeMeditationItem, spokenText);
-                if (errMsg) setNoticeBanner(errMsg);
-              }}
+              incoming={
+                <VerseCard
+                  key={activeMeditationItem.segment.id}
+                  item={activeMeditationItem}
+                  index={activeMeditationIndex}
+                  total={feedItems.length}
+                  cardHeight={feedHeight}
+                  topInset={Math.max(insets.top, 10)}
+                  bottomInset={68 + insets.bottom}
+                  palette={palette}
+                  appLanguage={appLanguage}
+                  fontScaleLevel={settings.fontScaleLevel}
+                  fontStyle={settings.fontStyle}
+                  lineHeightMultiplier={settings.lineHeightMultiplier}
+                  isBookmarked={bookmarkedIds.has(activeMeditationItem.segment.id)}
+                  noteCount={noteCountMap.get(activeMeditationItem.segment.id) ?? 0}
+                  isTtsActive={ttsActiveSegmentId === activeMeditationItem.segment.id}
+                  isBgmEnabled={bgmEnabled}
+                  scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
+                  immersive={meditationImmersive}
+                  canGoNext={feedItems.length > 1}
+                  onNext={advanceMeditationNext}
+                  onToggleBgm={() => bgmController.toggle()}
+                  onToggleBookmark={() =>
+                    toggleBookmark(
+                      activeMeditationItem.segment.id,
+                      activeMeditationItem.edition.id,
+                      strings.saved.defaultFolder
+                    )
+                  }
+                  onOpenStudy={() => setStudyItem(activeMeditationItem)}
+                  onOpenNote={() => setNoteItem(activeMeditationItem)}
+                  onOpenViralCard={() => setViralItem(activeMeditationItem)}
+                  onToggleTts={async (spokenText) => {
+                    const errMsg = await toggleTts(activeMeditationItem, spokenText);
+                    if (errMsg) setNoticeBanner(errMsg);
+                  }}
+                />
+              }
             />
           </View>
         ) : (
