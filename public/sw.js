@@ -1,13 +1,13 @@
-const CACHE_NAME = 'maeumgongdeok-shell-v8';
+const CACHE_NAME = 'maeumgongdeok-shell-v9';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/landing-splash.jpg?v=8',
-  '/icon-192.png?v=7',
-  '/icon-512.png?v=7',
-  '/icon-maskable-192.png?v=7',
-  '/icon-maskable-512.png?v=7',
-  '/apple-touch-icon.png?v=7',
+  '/landing-splash.jpg?v=9',
+  '/icon-192.png?v=9',
+  '/icon-512.png?v=9',
+  '/icon-maskable-192.png?v=9',
+  '/icon-maskable-512.png?v=9',
+  '/apple-touch-icon.png?v=9',
 ];
 
 self.addEventListener('install', (event) => {

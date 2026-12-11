@@ -12,11 +12,11 @@ import { useApp } from '../features/app/AppProvider';
 import { BrandLotusMark } from './BrandLotusMark';
 import { OUTLINED_WHITE_TEXT_STYLE } from './theme';
 
-const LANDING_BUDDHA_SRC = require('../../assets/images/bd-buddha.jpg');
+const LANDING_LOTUS_SRC = require('../../assets/images/landing-lotus.jpg');
 
 /**
- * Full-bleed 9:16 branded launch landing screen featuring the meditating Buddha
- * and pink lotus pond artwork, fading gracefully into the app once ready.
+ * Full-bleed 9:16 branded launch landing screen featuring the blooming pink lotus
+ * pond artwork, fading gracefully into the app once ready.
  */
 export function LaunchSplashOverlay({ onFinish }: { onFinish?: () => void }) {
   const { ready, appLanguage, strings, reduceMotionEffective } = useApp();
@@ -68,7 +68,7 @@ export function LaunchSplashOverlay({ onFinish }: { onFinish?: () => void }) {
         accessibilityLabel={strings.appName}
       >
         <Image
-          source={LANDING_BUDDHA_SRC}
+          source={LANDING_LOTUS_SRC}
           style={styles.bgImage}
           resizeMode="cover"
         />

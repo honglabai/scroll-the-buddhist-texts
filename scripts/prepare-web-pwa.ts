@@ -31,7 +31,7 @@ const pwaStyleAndSw = `
         height: 100dvh;
         min-height: -webkit-fill-available;
         background-color: #293F32;
-        background-image: url('/landing-splash.jpg?v=8');
+        background-image: url('/landing-splash.jpg?v=9');
         background-position: center;
         background-size: cover;
         background-repeat: no-repeat;
@@ -56,7 +56,7 @@ const pwaHeadTags = `
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#F7F5EE" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=7" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=9" />
     ${pwaStyleAndSw}
 `;
 
