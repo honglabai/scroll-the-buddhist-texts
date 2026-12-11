@@ -23,7 +23,7 @@
       "package": "com.honglabai.maeumgongdeok",
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#334938",
+        "backgroundColor": "#293F32",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
