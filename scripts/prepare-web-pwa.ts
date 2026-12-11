@@ -30,7 +30,11 @@ const pwaStyleAndSw = `
         width: 100%;
         height: 100dvh;
         min-height: -webkit-fill-available;
-        background-color: #F7F5EE;
+        background-color: #293F32;
+        background-image: url('/landing-splash.jpg?v=8');
+        background-position: center;
+        background-size: cover;
+        background-repeat: no-repeat;
         overscroll-behavior-y: none;
         overflow: hidden;
         margin: 0;

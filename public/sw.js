@@ -1,7 +1,8 @@
-const CACHE_NAME = 'maeumgongdeok-shell-v7';
+const CACHE_NAME = 'maeumgongdeok-shell-v8';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
+  '/landing-splash.jpg?v=8',
   '/icon-192.png?v=7',
   '/icon-512.png?v=7',
   '/icon-maskable-192.png?v=7',

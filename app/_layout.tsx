@@ -2,6 +2,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LaunchSplashOverlay } from '../src/components/LaunchSplashOverlay';
 import { OnboardingTutorialModal } from '../src/components/OnboardingTutorialModal';
 import { AppProvider, useApp } from '../src/features/app/AppProvider';
 
@@ -29,6 +30,7 @@ function RootNavigator() {
         <Stack.Screen name="my" />
       </Stack>
       <OnboardingTutorialModal />
+      <LaunchSplashOverlay />
     </>
   );
 }

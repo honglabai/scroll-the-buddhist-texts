@@ -58,7 +58,7 @@ export const ARTWORK_PRESETS: Record<ArtworkPresetId, ArtworkPresetEntry> = {
   'bd-buddha': {
     id: 'bd-buddha',
     source: require('../../assets/images/bd-buddha.jpg') as ImageSourcePropType,
-    licenseNote: 'Buseoksa Seated Buddha (CC0)',
+    licenseNote: 'Mindful Merit Seated Buddha & Pink Lotus Art',
   },
   'bd-moon': {
     id: 'bd-moon',
