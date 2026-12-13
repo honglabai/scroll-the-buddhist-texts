@@ -11,7 +11,8 @@
 | **그래픽 이미지 (영)** | `graphics/feature-graphic-en-1024x500.png` | `1024 × 500 px` 24-bit RGB PNG | 글로벌(en-US) 등록용 |
 | **휴대전화 스크린샷 (한)** | `screenshots/phone-ko/01..08.png` (8장) | `1080 × 1920 px` (9:16) | 스크롤·명상·오늘·알람·계획·탐구·서재·설정 |
 | **휴대전화 스크린샷 (영)** | `screenshots/phone-en/01..06.png` (6장) | `1080 × 1920 px` (9:16) | 글로벌 스토어용 |
-| **10인치 태블릿 스크린샷** | `screenshots/tablet-10inch/01..04.png` (4장) | `1920 × 1200 px` (16:10) | 대화면/태블릿 등록용 |
+| **10인치 태블릿 스크린샷** | `screenshots/tablet-10inch/01..04.png` (4장) | `1920 × 1200 px` (16:10) | 대화면/태블릿 등록용 (Nano Banana 3 배경) |
+| **NB3 원본 마스터 아트워크** | `nb3-masters/nb3_*.jpg` (6장) | 고해상도 16:9 · 9:16 | 추가 배너·광고·SNS 홍보용 원본 |
 | **스토어 문구 (한/영)** | `01_STORE_LISTING_KO.md`, `02_STORE_LISTING_EN.md` | 글자 수 제한 준수 | 앱명·간단설명·자세한설명·출시노트 |
 | **개인정보처리방침** | `03_PRIVACY_POLICY.md` + `public/privacy.html` | 한/영 병기 | 웹 배포 시 `/privacy.html` 바로 호스팅 |
 | **정책 신고 가이드** | `04_DATA_SAFETY_AND_CONTENT_RATING.md` | 데이터 보안·IARC·권한 | 콘솔 설문 그대로 입력 가능 |
