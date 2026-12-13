@@ -1,7 +1,9 @@
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppTopHeader } from '../src/components/AppTopHeader';
 import { LaunchSplashOverlay } from '../src/components/LaunchSplashOverlay';
 import { OnboardingTutorialModal } from '../src/components/OnboardingTutorialModal';
 import { VerseAlarmPopup } from '../src/components/VerseAlarmPopup';
@@ -23,18 +25,23 @@ function RootNavigator() {
     }
   }, [ready, settings.onboardingCompleted, pathname, router]);
 
+  const onScrollTab = pathname.includes('/scroll');
+
   return (
-    <>
-      <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="saved" />
-        <Stack.Screen name="my" />
-      </Stack>
+    <View style={[styles.root, { backgroundColor: onScrollTab ? '#12211A' : palette.background }]}>
+      <StatusBar style={palette.mode === 'dark' || onScrollTab ? 'light' : 'dark'} />
+      <AppTopHeader />
+      <View style={styles.contentWrap}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="saved" />
+          <Stack.Screen name="my" />
+        </Stack>
+      </View>
       {splashDone && <OnboardingTutorialModal />}
       <VerseAlarmPopup />
       <LaunchSplashOverlay onFinish={() => setSplashDone(true)} />
-    </>
+    </View>
   );
 }
 
@@ -47,3 +54,12 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  contentWrap: {
+    flex: 1,
+  },
+});

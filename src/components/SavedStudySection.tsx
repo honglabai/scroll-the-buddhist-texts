@@ -16,7 +16,7 @@ import { VerseAlarmModal } from './VerseAlarmModal';
 
 const INITIAL_VISIBLE_COUNT = 5;
 
-export function SavedStudySection() {
+export function SavedStudySection({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   const router = useRouter();
   const {
     palette,
@@ -64,25 +64,41 @@ export function SavedStudySection() {
   const existingAlarmForModal = alarmItem ? alarmBySegment.get(alarmItem.segment.id) ?? null : null;
 
   return (
-    <View style={[styles.section, { borderTopColor: palette.border }]}>
-      <View style={styles.sectionHeader}>
-        <View style={{ flex: 1 }}>
-          <View style={styles.titleRow}>
-            <Ionicons name="heart" size={16} color={palette.primary} />
-            <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-              {strings.savedStudy.sectionTitle}
+    <View style={[styles.section, hideHeader ? styles.sectionCompact : { borderTopColor: palette.border }]}>
+      {!hideHeader ? (
+        <View style={styles.sectionHeader}>
+          <View style={{ flex: 1 }}>
+            <View style={styles.titleRow}>
+              <Ionicons name="heart" size={16} color={palette.primary} />
+              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                {strings.savedStudy.sectionTitle}
+              </Text>
+            </View>
+            <Text
+              style={[styles.sectionSubtitle, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
+              {...KEEP_ALL_TEXT_PROPS}
+            >
+              {savedFeedItems.length > 0
+                ? strings.savedStudy.subtitle(savedFeedItems.length)
+                : strings.savedStudy.emptyHint}
             </Text>
           </View>
-          <Text
-            style={[styles.sectionSubtitle, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
-            {...KEEP_ALL_TEXT_PROPS}
-          >
-            {savedFeedItems.length > 0
-              ? strings.savedStudy.subtitle(savedFeedItems.length)
-              : strings.savedStudy.emptyHint}
-          </Text>
+          {savedFeedItems.length > 0 ? (
+            <Pressable
+              onPress={() => router.push('/saved')}
+              style={[styles.viewAllBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.viewAllText, { color: palette.primary }]}>{strings.savedStudy.viewAllBtn}</Text>
+              <Ionicons name="chevron-forward" size={14} color={palette.primary} />
+            </Pressable>
+          ) : null}
         </View>
-        {savedFeedItems.length > 0 ? (
+      ) : savedFeedItems.length > 0 ? (
+        <View style={styles.compactTopBar}>
+          <Text style={[styles.sectionSubtitle, { color: palette.textSecondary, flex: 1 }]} numberOfLines={1}>
+            {strings.savedStudy.subtitle(savedFeedItems.length)}
+          </Text>
           <Pressable
             onPress={() => router.push('/saved')}
             style={[styles.viewAllBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
@@ -91,8 +107,8 @@ export function SavedStudySection() {
             <Text style={[styles.viewAllText, { color: palette.primary }]}>{strings.savedStudy.viewAllBtn}</Text>
             <Ionicons name="chevron-forward" size={14} color={palette.primary} />
           </Pressable>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {savedFeedItems.length === 0 ? (
         <View style={[styles.emptyBlock, { borderColor: palette.border }]}>
@@ -263,6 +279,18 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingTop: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  sectionCompact: {
+    marginTop: 0,
+    paddingTop: 4,
+    borderTopWidth: 0,
+  },
+  compactTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
   },
   sectionHeader: {
     flexDirection: 'row',

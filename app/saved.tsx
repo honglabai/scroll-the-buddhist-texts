@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../src/components/ScenicHeroCard';
 import { resolvePageArtwork } from '../src/components/pageArtworks';
@@ -90,26 +89,9 @@ export default function SavedScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: palette.background }]}>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
       <View style={[styles.header, { borderBottomColor: palette.border }]}>
-        <View style={styles.titleRow}>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.push('/(tabs)'))}
-            accessibilityRole="button"
-            style={[styles.backBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-          >
-            <Ionicons name="arrow-back" size={18} color={palette.textPrimary} />
-          </Pressable>
-          <Text style={[styles.title, { color: palette.textPrimary }]}>{strings.saved.title}</Text>
-          <Pressable
-            onPress={() => router.push('/my')}
-            accessibilityRole="button"
-            accessibilityLabel={strings.tabs.my}
-            style={[styles.backBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-          >
-            <Ionicons name="person-circle-outline" size={20} color={palette.textPrimary} />
-          </Pressable>
-        </View>
+        <Text style={[styles.title, { color: palette.textPrimary }]}>{strings.saved.title}</Text>
         <View style={styles.segmentRow}>
           <Pressable
             onPress={() => setTab('bookmarks')}
@@ -308,7 +290,7 @@ export default function SavedScreen() {
         pageKey="saved"
         onClose={() => setBgPickerOpen(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 

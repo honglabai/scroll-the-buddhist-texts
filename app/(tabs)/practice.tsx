@@ -11,7 +11,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../../src/components/PageBgPickerModal';
 import { resolvePageArtwork } from '../../src/components/pageArtworks';
 import { SavedStudySection } from '../../src/components/SavedStudySection';
@@ -22,7 +21,6 @@ import {
   KEEP_ALL_TEXT_PROPS,
   KEEP_ALL_TEXT_STYLE,
   LIQUID_RADIUS,
-  MIN_TOUCH_SIZE,
 } from '../../src/components/theme';
 import type { PlanItem } from '../../src/domain/types';
 import { useApp, type FeedItem } from '../../src/features/app/AppProvider';
@@ -36,9 +34,10 @@ import {
 const PLAN_DURATION_ORDER = [7, 9, 30, 100] as const;
 const INITIAL_DAY_PASSAGES = 4;
 
+type PlansBottomTab = 'day' | 'saved';
+
 export default function PracticeScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const {
     palette,
     settings,
@@ -47,6 +46,7 @@ export default function PracticeScreen() {
     plans,
     planProgressMap,
     feedItems,
+    bookmarks,
     ttsActiveSegmentId,
     startPlan,
     getPlanItems,
@@ -61,7 +61,6 @@ export default function PracticeScreen() {
   const fontFamily =
     settings.fontStyle === 'serif' ? (Platform.OS === 'ios' ? 'Georgia' : 'serif') : undefined;
 
-  // Order plans strictly as 7 / 9 / 30 / 100 days
   const orderedPlans = useMemo(() => {
     const rank = (d: number) => {
       const idx = PLAN_DURATION_ORDER.indexOf(d as (typeof PLAN_DURATION_ORDER)[number]);
@@ -71,6 +70,7 @@ export default function PracticeScreen() {
   }, [plans]);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [bottomTab, setBottomTab] = useState<PlansBottomTab>('day');
   const [planItemsCache, setPlanItemsCache] = useState<Record<string, PlanItem[]>>({});
   const [selectedDayByPlan, setSelectedDayByPlan] = useState<Record<string, number>>({});
   const [showAllDayPassages, setShowAllDayPassages] = useState(false);
@@ -100,10 +100,7 @@ export default function PracticeScreen() {
     };
   }, [activePlanId, getPlanItems, planItemsCache]);
 
-  const plansArtwork = useMemo(
-    () => resolvePageArtwork('plans', settings),
-    [settings]
-  );
+  const plansArtwork = useMemo(() => resolvePageArtwork('plans', settings), [settings]);
 
   const feedById = useMemo(() => {
     const map = new Map<string, FeedItem>();
@@ -149,6 +146,7 @@ export default function PracticeScreen() {
 
   const selectPlanTab = (planId: string) => {
     setSelectedPlanId(planId);
+    setBottomTab('day');
     setShowAllDayPassages(false);
   };
 
@@ -190,8 +188,9 @@ export default function PracticeScreen() {
     : 0;
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.background, paddingTop: Math.max(insets.top, 8) }]}>
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Compact Scenic Banner */}
         <ScenicHeroCard
           source={plansArtwork.source}
           badgeText={strings.artwork.plansBannerBadge}
@@ -199,7 +198,7 @@ export default function PracticeScreen() {
           subtitle={strings.practice.subtitle(readEventsCount)}
           changeArtLabel={strings.artwork.changeBg}
           onPressChangeArt={() => setArtworkModalOpen(true)}
-          height={138}
+          height={124}
           cardBg={palette.card}
           cardBorder={palette.border}
         />
@@ -208,10 +207,6 @@ export default function PracticeScreen() {
             PART 1 (TOP): 7 / 9 / 30 / 100일 읽기 계획 선택 & 실천
            ================================================================ */}
         <View style={styles.partOneSection}>
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            {strings.practice.selectorTitle}
-          </Text>
-
           {/* 7 / 9 / 30 / 100 Day Selector Tabs */}
           <View style={styles.planTabsRow}>
             {orderedPlans.map((plan) => {
@@ -247,11 +242,11 @@ export default function PracticeScreen() {
             })}
           </View>
 
-          {/* Selected Plan Content & Active Practice View */}
+          {/* Selected Plan Info + Practice Controls */}
           {selectedPlan ? (
             <View style={[styles.planDetailBlock, { borderTopColor: palette.border }]}>
               <View style={styles.planHeaderRow}>
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: 3 }}>
                   <Text
                     style={[styles.planTitle, KEEP_ALL_TEXT_STYLE, { color: palette.textPrimary }]}
                     {...KEEP_ALL_TEXT_PROPS}
@@ -292,7 +287,7 @@ export default function PracticeScreen() {
                 </View>
               </View>
 
-              {/* Start Plan CTA (if not yet started) */}
+              {/* Start Plan CTA (if not started) */}
               {!selectedProgress ? (
                 <Pressable
                   onPress={() => {
@@ -301,12 +296,12 @@ export default function PracticeScreen() {
                   style={[styles.startPlanBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                   accessibilityRole="button"
                 >
-                  <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
+                  <Ionicons name="flag-outline" size={15} color="#FFFFFF" />
                   <Text style={styles.startPlanText}>{strings.practice.startPlan}</Text>
                 </Pressable>
               ) : null}
 
-              {/* Day Navigator & Practice Controls */}
+              {/* Day Navigator & Actions */}
               <View style={[styles.dayControlBox, { borderTopColor: palette.border }]}>
                 <View style={styles.dayNavRow}>
                   <Pressable
@@ -330,16 +325,14 @@ export default function PracticeScreen() {
                       style={[
                         styles.statusBadge,
                         {
-                          backgroundColor: isViewingDayCompleted
-                            ? palette.highlightBg
-                            : 'transparent',
+                          backgroundColor: isViewingDayCompleted ? palette.highlightBg : 'transparent',
                           borderColor: isViewingDayCompleted ? palette.primary : palette.border,
                         },
                       ]}
                     >
                       <Ionicons
                         name={isViewingDayCompleted ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={12}
+                        size={11}
                         color={isViewingDayCompleted ? palette.primary : palette.textSecondary}
                       />
                       <Text
@@ -369,7 +362,6 @@ export default function PracticeScreen() {
                   </Pressable>
                 </View>
 
-                {/* Day Action Buttons */}
                 <View style={styles.dayActionsRow}>
                   <Pressable
                     onPress={() => {
@@ -378,8 +370,10 @@ export default function PracticeScreen() {
                     style={[styles.dayPrimaryBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
                     accessibilityRole="button"
                   >
-                    <Ionicons name="play-outline" size={15} color="#FFFFFF" />
-                    <Text style={styles.dayPrimaryText}>{strings.practice.readDay(viewingDay)}</Text>
+                    <Ionicons name="play-outline" size={14} color="#FFFFFF" />
+                    <Text style={styles.dayPrimaryText} numberOfLines={1}>
+                      {strings.practice.readDay(viewingDay)}
+                    </Text>
                   </Pressable>
 
                   <Pressable
@@ -394,7 +388,7 @@ export default function PracticeScreen() {
                   >
                     <Ionicons
                       name={isViewingDayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                      size={16}
+                      size={15}
                       color={isViewingDayCompleted ? '#FFFFFF' : palette.textPrimary}
                     />
                     <Text
@@ -402,6 +396,7 @@ export default function PracticeScreen() {
                         styles.daySecondaryText,
                         { color: isViewingDayCompleted ? '#FFFFFF' : palette.textPrimary },
                       ]}
+                      numberOfLines={1}
                     >
                       {isViewingDayCompleted
                         ? strings.practice.completedDayBtn(viewingDay)
@@ -410,7 +405,6 @@ export default function PracticeScreen() {
                   </Pressable>
                 </View>
 
-                {/* Optional Daily Reminder */}
                 {selectedProgress ? (
                   <View style={[styles.reminderRow, { borderTopColor: palette.border }]}>
                     <Text style={[styles.reminderText, { color: palette.textSecondary }]}>
@@ -425,132 +419,181 @@ export default function PracticeScreen() {
                     />
                   </View>
                 ) : null}
-
-                {/* Selected Day Passages List */}
-                <View style={[styles.passagesListSection, { borderTopColor: palette.border }]}>
-                  <Text style={[styles.passagesHeader, { color: palette.textPrimary }]}>
-                    {strings.practice.dayPassagesTitle(viewingDay, dayFeedItems.length)}
-                  </Text>
-
-                  {visibleDayFeedItems.map((item) => {
-                    const quote = (item.segmentText?.paraphrase ?? item.segmentText?.text ?? '').trim();
-                    const sourceRef = getLocalizedSourceRef(item.segment, appLanguage);
-                    const topic = item.segment.topics[0]
-                      ? getLocalizedTopicLabel(item.segment.topics[0], appLanguage)
-                      : null;
-                    const isSpeaking = ttsActiveSegmentId === item.segment.id;
-
-                    return (
-                      <View
-                        key={item.segment.id}
-                        style={[styles.passageRow, { borderBottomColor: palette.border }]}
-                      >
-                        <Pressable
-                          onPress={() => setStudyItem(item)}
-                          style={{ gap: 4 }}
-                          accessibilityRole="button"
-                        >
-                          <View style={styles.passageMetaRow}>
-                            {topic ? (
-                              <View style={[styles.topicTag, { borderColor: palette.border }]}>
-                                <Text style={[styles.topicTagText, { color: palette.primary }]}>{topic}</Text>
-                              </View>
-                            ) : null}
-                            <Text style={[styles.sourceText, { color: palette.textSecondary }]} numberOfLines={1}>
-                              {sourceRef}
-                            </Text>
-                          </View>
-                          <Text
-                            style={[
-                              styles.passageQuote,
-                              KEEP_ALL_TEXT_STYLE,
-                              { color: palette.textPrimary, fontFamily },
-                            ]}
-                            numberOfLines={3}
-                            {...KEEP_ALL_TEXT_PROPS}
-                          >
-                            {quote}
-                          </Text>
-                        </Pressable>
-
-                        <View style={styles.passageActions}>
-                          <Pressable
-                            onPress={() => setStudyItem(item)}
-                            style={[styles.smallBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
-                            accessibilityRole="button"
-                          >
-                            <Ionicons name="book-outline" size={13} color="#FFFFFF" />
-                            <Text style={[styles.smallBtnText, { color: '#FFFFFF' }]}>
-                              {strings.savedStudy.studyBtn}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            onPress={() => {
-                              void toggleTts(item, quote);
-                            }}
-                            style={[
-                              styles.smallBtn,
-                              getLiquidGlassButtonStyle(isSpeaking ? 'primary' : 'secondary', palette.mode),
-                            ]}
-                            accessibilityRole="button"
-                          >
-                            <Ionicons
-                              name={isSpeaking ? 'stop-circle-outline' : 'volume-high-outline'}
-                              size={13}
-                              color={isSpeaking ? '#FFFFFF' : palette.textPrimary}
-                            />
-                            <Text style={[styles.smallBtnText, { color: isSpeaking ? '#FFFFFF' : palette.textPrimary }]}>
-                              {isSpeaking ? strings.savedStudy.stopBtn : strings.savedStudy.listenBtn}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            onPress={async () => {
-                              await navigateToSegmentById(item.segment.id);
-                              router.push('/(tabs)/scroll');
-                            }}
-                            style={[styles.smallBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-                            accessibilityRole="button"
-                          >
-                            <Ionicons name="arrow-forward-outline" size={13} color={palette.textSecondary} />
-                            <Text style={[styles.smallBtnText, { color: palette.textSecondary }]}>
-                              {strings.savedStudy.openScrollBtn}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      </View>
-                    );
-                  })}
-
-                  {remainingDayPassages > 0 ? (
-                    <Pressable
-                      onPress={() => setShowAllDayPassages((v) => !v)}
-                      style={[styles.expandBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-                      accessibilityRole="button"
-                    >
-                      <Text style={[styles.expandBtnText, { color: palette.primary }]}>
-                        {showAllDayPassages
-                          ? strings.practice.showLessPassages
-                          : strings.practice.showMorePassages(remainingDayPassages)}
-                      </Text>
-                      <Ionicons
-                        name={showAllDayPassages ? 'chevron-up' : 'chevron-down'}
-                        size={15}
-                        color={palette.primary}
-                      />
-                    </Pressable>
-                  ) : null}
-                </View>
               </View>
             </View>
           ) : null}
         </View>
 
         {/* ================================================================
-            PART 2 (BOTTOM): 찜한 구절 다시 공부하기
+            PART 2 (BOTTOM): 탭 전환 — 오늘 일차 말씀 / 찜한 구절 다시 공부
            ================================================================ */}
-        <SavedStudySection />
+        <View style={[styles.partTwoSection, { borderTopColor: palette.border }]}>
+          <View style={styles.segmentTabsRow}>
+            <Pressable
+              onPress={() => setBottomTab('day')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: bottomTab === 'day' }}
+              style={[
+                styles.segmentTabBtn,
+                getLiquidGlassButtonStyle(bottomTab === 'day' ? 'primary' : 'secondary', palette.mode),
+              ]}
+            >
+              <Ionicons
+                name="list-outline"
+                size={14}
+                color={bottomTab === 'day' ? '#FFFFFF' : palette.textPrimary}
+              />
+              <Text
+                style={[
+                  styles.segmentTabText,
+                  { color: bottomTab === 'day' ? '#FFFFFF' : palette.textPrimary },
+                ]}
+              >
+                {strings.practice.tabDayPassages(viewingDay, dayFeedItems.length)}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setBottomTab('saved')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: bottomTab === 'saved' }}
+              style={[
+                styles.segmentTabBtn,
+                getLiquidGlassButtonStyle(bottomTab === 'saved' ? 'primary' : 'secondary', palette.mode),
+              ]}
+            >
+              <Ionicons
+                name="heart-outline"
+                size={14}
+                color={bottomTab === 'saved' ? '#FFFFFF' : palette.textPrimary}
+              />
+              <Text
+                style={[
+                  styles.segmentTabText,
+                  { color: bottomTab === 'saved' ? '#FFFFFF' : palette.textPrimary },
+                ]}
+              >
+                {strings.practice.tabSavedStudy(bookmarks.length)}
+              </Text>
+            </Pressable>
+          </View>
+
+          {bottomTab === 'day' ? (
+            <View>
+              {visibleDayFeedItems.map((item) => {
+                const quote = (item.segmentText?.paraphrase ?? item.segmentText?.text ?? '').trim();
+                const sourceRef = getLocalizedSourceRef(item.segment, appLanguage);
+                const topic = item.segment.topics[0]
+                  ? getLocalizedTopicLabel(item.segment.topics[0], appLanguage)
+                  : null;
+                const isSpeaking = ttsActiveSegmentId === item.segment.id;
+
+                return (
+                  <View
+                    key={item.segment.id}
+                    style={[styles.passageRow, { borderBottomColor: palette.border }]}
+                  >
+                    <Pressable
+                      onPress={() => setStudyItem(item)}
+                      style={{ gap: 4 }}
+                      accessibilityRole="button"
+                    >
+                      <View style={styles.passageMetaRow}>
+                        {topic ? (
+                          <View style={[styles.topicTag, { borderColor: palette.border }]}>
+                            <Text style={[styles.topicTagText, { color: palette.primary }]}>{topic}</Text>
+                          </View>
+                        ) : null}
+                        <Text style={[styles.sourceText, { color: palette.textSecondary }]} numberOfLines={1}>
+                          {sourceRef}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.passageQuote,
+                          KEEP_ALL_TEXT_STYLE,
+                          { color: palette.textPrimary, fontFamily },
+                        ]}
+                        numberOfLines={3}
+                        {...KEEP_ALL_TEXT_PROPS}
+                      >
+                        {quote}
+                      </Text>
+                    </Pressable>
+
+                    <View style={styles.passageActions}>
+                      <Pressable
+                        onPress={() => setStudyItem(item)}
+                        style={[styles.smallBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons name="book-outline" size={13} color="#FFFFFF" />
+                        <Text style={[styles.smallBtnText, { color: '#FFFFFF' }]}>
+                          {strings.savedStudy.studyBtn}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          void toggleTts(item, quote);
+                        }}
+                        style={[
+                          styles.smallBtn,
+                          getLiquidGlassButtonStyle(isSpeaking ? 'primary' : 'secondary', palette.mode),
+                        ]}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons
+                          name={isSpeaking ? 'stop-circle-outline' : 'volume-high-outline'}
+                          size={13}
+                          color={isSpeaking ? '#FFFFFF' : palette.textPrimary}
+                        />
+                        <Text style={[styles.smallBtnText, { color: isSpeaking ? '#FFFFFF' : palette.textPrimary }]}>
+                          {isSpeaking ? strings.savedStudy.stopBtn : strings.savedStudy.listenBtn}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={async () => {
+                          await navigateToSegmentById(item.segment.id);
+                          router.push('/(tabs)/scroll');
+                        }}
+                        style={[styles.smallBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons name="arrow-forward-outline" size={13} color={palette.textSecondary} />
+                        <Text style={[styles.smallBtnText, { color: palette.textSecondary }]}>
+                          {strings.savedStudy.openScrollBtn}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+
+              {remainingDayPassages > 0 ? (
+                <Pressable
+                  onPress={() => setShowAllDayPassages((v) => !v)}
+                  style={[styles.expandBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.expandBtnText, { color: palette.primary }]}>
+                    {showAllDayPassages
+                      ? strings.practice.showLessPassages
+                      : strings.practice.showMorePassages(remainingDayPassages)}
+                  </Text>
+                  <Ionicons
+                    name={showAllDayPassages ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color={palette.primary}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <SavedStudySection hideHeader />
+          )}
+        </View>
       </ScrollView>
 
       <StudyModal
@@ -576,72 +619,72 @@ export default function PracticeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 32,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 28,
   },
   partOneSection: {
-    marginTop: 14,
-    gap: 12,
+    marginTop: 10,
+    gap: 10,
   },
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
   planTabsRow: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 6,
   },
   planTabBtn: {
     flex: 1,
-    minHeight: MIN_TOUCH_SIZE,
+    minHeight: 40,
     borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: 5,
     paddingHorizontal: 4,
   },
-  planTabText: { fontSize: 14, fontWeight: '800' },
-  planTabSub: { fontSize: 10.5, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
+  planTabText: { fontSize: 13.5, fontWeight: '800' },
+  planTabSub: { fontSize: 10, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
   planDetailBlock: {
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 12,
+    gap: 10,
   },
   planHeaderRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
-  planTitle: { fontSize: 16.5, fontWeight: '800', lineHeight: 22 },
-  planDesc: { fontSize: 13, lineHeight: 19 },
+  planTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21 },
+  planDesc: { fontSize: 12.5, lineHeight: 18 },
   targetChip: {
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  targetChipText: { fontSize: 11.5, fontWeight: '700' },
-  progressSection: { gap: 5 },
+  targetChipText: { fontSize: 11, fontWeight: '700' },
+  progressSection: { gap: 4 },
   progressMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  progressLabel: { fontSize: 12, fontWeight: '600' },
-  progressPercent: { fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3 },
+  progressLabel: { fontSize: 11.5, fontWeight: '600' },
+  progressPercent: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  progressTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: 5, borderRadius: 3 },
   startPlanBtn: {
-    minHeight: MIN_TOUCH_SIZE,
+    minHeight: 40,
     borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  startPlanText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  startPlanText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
   dayControlBox: {
-    paddingTop: 12,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 10,
+    gap: 8,
   },
   dayNavRow: {
     flexDirection: 'row',
@@ -650,72 +693,89 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dayArrowBtn: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayCenterMeta: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 8,
   },
-  dayCounterText: { fontSize: 15, fontWeight: '800' },
+  dayCounterText: { fontSize: 14.5, fontWeight: '800' },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    gap: 3,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  statusBadgeText: { fontSize: 11, fontWeight: '700' },
+  statusBadgeText: { fontSize: 10.5, fontWeight: '700' },
   dayActionsRow: {
     flexDirection: 'row',
     gap: 8,
   },
   dayPrimaryBtn: {
     flex: 1,
-    minHeight: MIN_TOUCH_SIZE,
+    minHeight: 40,
     borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
-  dayPrimaryText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  dayPrimaryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   daySecondaryBtn: {
     flex: 1,
-    minHeight: MIN_TOUCH_SIZE,
+    minHeight: 40,
     borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
-  daySecondaryText: { fontSize: 13, fontWeight: '700' },
+  daySecondaryText: { fontSize: 12.5, fontWeight: '700' },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  reminderText: { fontSize: 12.5, fontWeight: '600' },
-  passagesListSection: {
+  reminderText: { fontSize: 12, fontWeight: '600' },
+  partTwoSection: {
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 4,
+    gap: 8,
   },
-  passagesHeader: { fontSize: 14, fontWeight: '800', marginBottom: 4 },
+  segmentTabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  segmentTabBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: LIQUID_RADIUS,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+  },
+  segmentTabText: { fontSize: 12.5, fontWeight: '700' },
   passageRow: {
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    gap: 7,
   },
   passageMetaRow: {
     flexDirection: 'row',

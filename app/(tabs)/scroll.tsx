@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { APP_TOP_HEADER_CONTENT_HEIGHT } from '../../src/components/AppTopHeader';
 import { AutoScrollSetupModal } from '../../src/components/AutoScrollSetupModal';
 import { MeditationSlideStage } from '../../src/components/MeditationSlideStage';
 import { NoteModal } from '../../src/components/NoteModal';
@@ -543,7 +544,7 @@ export default function ScrollReaderScreen() {
           <View
             style={[
               styles.floatingTopBar,
-              { paddingTop: Math.max(insets.top, 8) },
+              { paddingTop: Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 2 },
             ]}
           >
           <View style={styles.topLeftGroup}>
@@ -575,15 +576,6 @@ export default function ScrollReaderScreen() {
               </Text>
               <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
             </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/my')}
-              accessibilityRole="button"
-              accessibilityLabel={strings.tabs.my}
-              style={[styles.circleIconBtn, getLiquidGlassButtonStyle('darkGlass', 'dark')]}
-            >
-              <Ionicons name="person-circle-outline" size={20} color="#FFFFFF" />
-            </Pressable>
           </View>
         </View>
         )}
@@ -592,7 +584,7 @@ export default function ScrollReaderScreen() {
           <View
             style={[
               styles.meditationSubBar,
-              { top: Math.max(insets.top, 8) + 42 },
+              { top: Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 42 },
             ]}
           >
             <View
@@ -656,15 +648,15 @@ export default function ScrollReaderScreen() {
 
         {noticeBanner && (
           <View
-            style={[
-              styles.floatingBanner,
-              {
-                top: Math.max(insets.top, 10) + 56,
-                backgroundColor: palette.highlightBg,
-                borderColor: palette.coral,
-                borderWidth: 1,
-              },
-            ]}
+              style={[
+                styles.floatingBanner,
+                {
+                  top: Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 46,
+                  backgroundColor: palette.highlightBg,
+                  borderColor: palette.coral,
+                  borderWidth: 1,
+                },
+              ]}
           >
             <Text style={{ color: palette.textPrimary, fontSize: 13, flex: 1 }}>{noticeBanner}</Text>
             <Pressable onPress={() => setNoticeBanner(null)}>
@@ -692,7 +684,7 @@ export default function ScrollReaderScreen() {
                     index={outgoingMeditationIndex}
                     total={feedItems.length}
                     cardHeight={feedHeight}
-                    topInset={Math.max(insets.top, 10)}
+                    topInset={Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 16}
                     bottomInset={68 + insets.bottom}
                     palette={palette}
                     appLanguage={appLanguage}
@@ -723,7 +715,7 @@ export default function ScrollReaderScreen() {
                   index={activeMeditationIndex}
                   total={feedItems.length}
                   cardHeight={feedHeight}
-                  topInset={Math.max(insets.top, 10)}
+                  topInset={Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 16}
                   bottomInset={68 + insets.bottom}
                   palette={palette}
                   appLanguage={appLanguage}
@@ -821,7 +813,7 @@ export default function ScrollReaderScreen() {
                 index={index}
                 total={feedItems.length}
                 cardHeight={feedHeight}
-                topInset={Math.max(insets.top, 10)}
+                topInset={Math.max(insets.top, 6) + APP_TOP_HEADER_CONTENT_HEIGHT + 16}
                 bottomInset={68 + insets.bottom}
                 palette={palette}
                 appLanguage={appLanguage}

@@ -46,6 +46,8 @@ export interface AppStrings {
     nextVerse: string;
     studyBtn: string;
     openInScroll: string;
+    savedTab: (count: number) => string;
+    alarmTab: (count: number) => string;
   };
   scrollUi: {
     langBadge: string;
@@ -113,6 +115,9 @@ export interface AppStrings {
     aboutManhaeBody: string;
     aboutBookTitle: string;
     aboutBookBody: string;
+    tabParts: string;
+    tabSaved: (count: number) => string;
+    tabAbout: string;
     traditions: {
       all: string;
       early_buddhism: string;
@@ -148,6 +153,8 @@ export interface AppStrings {
     completedDayBtn: (day: number) => string;
     showMorePassages: (remaining: number) => string;
     showLessPassages: string;
+    tabDayPassages: (day: number, count: number) => string;
+    tabSavedStudy: (count: number) => string;
   };
   verseAlarm: {
     sectionTitle: string;
@@ -267,6 +274,10 @@ export interface AppStrings {
     restricted: string;
     translatorLabel: string;
     licenseLabel: string;
+    tabDisplay: string;
+    tabAudio: string;
+    tabData: string;
+    tabInfo: string;
   };
   study: {
     title: string;
@@ -443,10 +454,12 @@ const KO_STRINGS: AppStrings = {
     streakLabel: '읽은 구절',
     dailyStudyTitle: '오늘의 한 문장 공부',
     dailyStudyOrderBadge: (cur, tot) => `순차 공부 · ${cur} / ${tot}`,
-    prevVerse: '이전 문장',
-    nextVerse: '다음 문장',
+    prevVerse: '이전',
+    nextVerse: '다음',
     studyBtn: '해설·원문 공부',
-    openInScroll: '스크롤로 이어보기',
+    openInScroll: '스크롤',
+    savedTab: (count) => `찜한 구절 (${count})`,
+    alarmTab: (count) => `말씀 알람 (${count})`,
   },
   scrollUi: {
     langBadge: 'KOR',
@@ -516,6 +529,9 @@ const KO_STRINGS: AppStrings = {
     aboutBookTitle: '『불교대전』 (1914년 초판 간행)',
     aboutBookBody:
       '만해 선생이 방대한 팔만대장경의 경·율·논 가운데 핵심 가르침만을 가려 뽑아 서품부터 구경품까지 전 9품으로 체계화한 불교 성전입니다. 마음공덕은 1914년 초판 원문을 바탕으로 현대인이 하루 한 말씀씩 사유하고 실천할 수 있도록 1,000편으로 정리했습니다.',
+    tabParts: '불교대전 (9품)',
+    tabSaved: (count) => `찜한 말씀 (${count})`,
+    tabAbout: '만해·소개',
     traditions: {
       all: '전체',
       early_buddhism: '초기불교',
@@ -551,6 +567,8 @@ const KO_STRINGS: AppStrings = {
     completedDayBtn: (day) => `${day}일차 완료됨`,
     showMorePassages: (remaining) => `말씀 ${remaining}편 더 보기`,
     showLessPassages: '접기',
+    tabDayPassages: (day, count) => `${day}일차 말씀 (${count})`,
+    tabSavedStudy: (count) => `찜한 구절 (${count})`,
   },
   verseAlarm: {
     sectionTitle: '말씀 알람',
@@ -676,6 +694,10 @@ const KO_STRINGS: AppStrings = {
     restricted: '제한',
     translatorLabel: '번역/편집',
     licenseLabel: '라이선스',
+    tabDisplay: '화면·언어',
+    tabAudio: '낭독·명상',
+    tabData: '백업·기록',
+    tabInfo: '정보·안내',
   },
   study: {
     title: '경전 탐구',
@@ -962,7 +984,9 @@ const EN_STRINGS: AppStrings = {
     prevVerse: 'Prev',
     nextVerse: 'Next',
     studyBtn: 'Study & Original',
-    openInScroll: 'Continue in Scroll',
+    openInScroll: 'Scroll',
+    savedTab: (count) => `Saved (${count})`,
+    alarmTab: (count) => `Alarms (${count})`,
   },
   scrollUi: {
     langBadge: 'ENG',
@@ -1032,6 +1056,9 @@ const EN_STRINGS: AppStrings = {
     aboutBookTitle: 'Bulgyodaejeon (The Great Buddhist Canon, 1914)',
     aboutBookBody:
       'Compiled and first published in 1914, Manhae distilled essential teachings across the entire Tripiṭaka—sūtras, vinaya, and treatises—into nine accessible parts. Mindful Merit curates 1,000 passages grounded in this 1914 edition for calm daily reflection and practice.',
+    tabParts: 'All 9 Parts',
+    tabSaved: (count) => `Saved (${count})`,
+    tabAbout: 'About',
     traditions: {
       all: 'All',
       early_buddhism: 'Early Buddhism',
@@ -1067,6 +1094,8 @@ const EN_STRINGS: AppStrings = {
     completedDayBtn: (day) => `Day ${day} Completed`,
     showMorePassages: (remaining) => `Show ${remaining} more passages`,
     showLessPassages: 'Show less',
+    tabDayPassages: (day, count) => `Day ${day} (${count})`,
+    tabSavedStudy: (count) => `Saved (${count})`,
   },
   verseAlarm: {
     sectionTitle: 'Verse Alarms',
@@ -1192,6 +1221,10 @@ const EN_STRINGS: AppStrings = {
     restricted: 'Restricted',
     translatorLabel: 'Translator',
     licenseLabel: 'License',
+    tabDisplay: 'Display',
+    tabAudio: 'Audio·Zen',
+    tabData: 'Data',
+    tabInfo: 'Info',
   },
   study: {
     title: 'Scripture Study',
