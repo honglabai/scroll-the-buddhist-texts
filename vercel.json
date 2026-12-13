@@ -49,7 +49,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|icon-|apple-touch-icon|favicon\\.ico|assets|audio|api|_expo|\\.well-known).*)",
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|privacy\\.html|icon-|apple-touch-icon|favicon\\.ico|assets|audio|api|_expo|\\.well-known).*)",
       "destination": "/index.html"
     }
   ]

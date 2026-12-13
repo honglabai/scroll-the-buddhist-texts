@@ -26,6 +26,7 @@
     },
     "android": {
       "package": "com.honglabai.maeumgongdeok",
+      "versionCode": 1,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#293F32",
