@@ -267,41 +267,9 @@ export class SqliteRepository implements AppRepository {
         );
         PRAGMA user_version = 2;
       `);
-
-      const ensureCols = async (table: string, cols: [string, string][]) => {
-        const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
-        const existing = new Set(info.map((c) => c.name));
-        for (const [colName, colType] of cols) {
-          if (!existing.has(colName)) {
-            await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colType}`);
-          }
-        }
-      };
-      await ensureCols('works', [
-        ['title_en', 'TEXT'],
-        ['subtitle_en', 'TEXT'],
-        ['description_en', 'TEXT'],
-      ]);
-      await ensureCols('editions', [
-        ['label_en', 'TEXT'],
-        ['translator_en', 'TEXT'],
-      ]);
-      await ensureCols('sections', [['title_en', 'TEXT']]);
-      await ensureCols('segments', [['source_ref_en', 'TEXT']]);
-      await ensureCols('annotations', [
-        ['title_en', 'TEXT'],
-        ['body_en', 'TEXT'],
-        ['source_en', 'TEXT'],
-      ]);
-      await ensureCols('related_links', [
-        ['target_title_en', 'TEXT'],
-        ['target_ref_en', 'TEXT'],
-        ['evidence_en', 'TEXT'],
-      ]);
-      await ensureCols('plans', [
-        ['title_en', 'TEXT'],
-        ['description_en', 'TEXT'],
-      ]);
+      // NOTE: The private DB only holds user tables (bookmarks, notes, progress, plans, settings).
+      // Scripture tables (works, editions, ...) live exclusively in the public DB, so scripture
+      // column migrations must never run here (doing so caused "no such table: works" on Android).
     });
   }
 
