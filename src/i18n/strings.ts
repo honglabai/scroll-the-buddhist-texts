@@ -411,8 +411,27 @@ export interface AppStrings {
     skipBtn: string;
     prevBtn: string;
     nextBtn: string;
+    startTourBtn: string;
     startBtn: string;
     stepIndicator: (current: number, total: number) => string;
+    tourSteps: {
+      id:
+        | 'settings'
+        | 'picker'
+        | 'share'
+        | 'music'
+        | 'listen'
+        | 'like'
+        | 'memo'
+        | 'study'
+        | 'tabToday'
+        | 'tabPlans'
+        | 'tabMeditate'
+        | 'tabLibrary';
+      icon: string;
+      title: string;
+      desc: string;
+    }[];
     slides: {
       badge: string;
       title: string;
@@ -878,20 +897,84 @@ const KO_STRINGS: AppStrings = {
     skipBtn: '건너뛰기',
     prevBtn: '이전',
     nextBtn: '다음',
+    startTourBtn: '버튼 안내 보기',
     startBtn: '시작하기',
     stepIndicator: (c, t) => `${c} / ${t}`,
-    slides: [
+    tourSteps: [
       {
-        badge: '핵심 기능 안내',
-        title: '자주 쓰는 버튼 한눈에 보기',
-        desc: '우측 버튼 6개와 하단 메뉴만으로 모든 기능을 바로 쓸 수 있습니다.',
-        items: [
-          { icon: 'swap-vertical-outline', label: '스크롤 (위로 스와이프)', detail: '불교대전 1,000편 말씀을 넘겨 봅니다.' },
-          { icon: 'flower-outline', label: '명상하기 (하단 가운데)', detail: '시간·음악·낭독 설정 후 몰입 · 화면 터치 시 메뉴 표시' },
-          { icon: 'library-outline', label: '서재 & 개인설정 (우측 상단)', detail: '서재에서 찜한 말씀 먼저 보기 · 상단에서 언어/테마 변경' },
-        ],
+        id: 'settings',
+        icon: 'settings-outline',
+        title: '설정',
+        desc: '언어, 테마, 글자 크기, 배경 그림, 낭독 음색과 백업을 언제든 바꿀 수 있습니다.',
+      },
+      {
+        id: 'picker',
+        icon: 'list-outline',
+        title: '품 · 구절 선택',
+        desc: '불교대전 제1품~제9품과 원하는 구절·주제별 피드로 바로 이동합니다.',
+      },
+      {
+        id: 'share',
+        icon: 'share-social-outline',
+        title: '공유',
+        desc: '현재 화면의 배경과 말씀 그대로 이미지 카드로 저장하거나 공유합니다.',
+      },
+      {
+        id: 'music',
+        icon: 'musical-notes',
+        title: '배경음악',
+        desc: '은은한 명상 배경음악을 한 번의 터치로 켜고 끌 수 있습니다.',
+      },
+      {
+        id: 'listen',
+        icon: 'volume-medium-outline',
+        title: '말씀 낭독',
+        desc: '화면에 나온 말씀을 차분한 중저음 보이스로 읽어 줍니다.',
+      },
+      {
+        id: 'like',
+        icon: 'heart-outline',
+        title: '찜하기',
+        desc: '마음에 남은 구절을 저장해 오늘·읽기 계획·서재에서 다시 공부할 수 있습니다.',
+      },
+      {
+        id: 'memo',
+        icon: 'bookmark-outline',
+        title: '비공개 메모',
+        desc: '구절을 읽고 떠오른 생각과 다짐을 기기 안에만 안전하게 기록합니다.',
+      },
+      {
+        id: 'study',
+        icon: 'book-outline',
+        title: '원문 · 해설 공부',
+        desc: '쉬운 해설, 1914년 초판 원문, AI 심층 탐구를 자세히 살펴봅니다.',
+      },
+      {
+        id: 'tabToday',
+        icon: 'heart-outline',
+        title: '오늘',
+        desc: '하루 한 문장 순차 공부, 지정 시각 말씀 알람, 찜한 구절 복습을 합니다.',
+      },
+      {
+        id: 'tabPlans',
+        icon: 'book-outline',
+        title: '읽기 계획',
+        desc: '7·9·30·100일 읽기 계획을 골라 일차별로 실천하고 찜한 말씀을 복습합니다.',
+      },
+      {
+        id: 'tabMeditate',
+        icon: 'flower-outline',
+        title: '명상하기',
+        desc: '시간·음악·낭독을 설정해 몰입 명상을 시작합니다. 화면을 터치하면 메뉴가 다시 보입니다.',
+      },
+      {
+        id: 'tabLibrary',
+        icon: 'library-outline',
+        title: '서재',
+        desc: '찜한 말씀 모아보기, 불교대전 전 9품 목차, 검색과 만해 선생 소개를 봅니다.',
       },
     ],
+    slides: [],
   },
   topics: {
     마음: '마음',
@@ -1401,24 +1484,88 @@ const EN_STRINGS: AppStrings = {
   onboarding: {
     welcomeSub: 'One teaching a day, one merit a day.',
     chooseLangTitle: 'Choose Your Language',
-    chooseLangDesc: 'You can change this anytime in Profile Settings.',
+    chooseLangDesc: 'You can change this anytime in Settings at the top right.',
     skipBtn: 'Skip',
     prevBtn: 'Back',
     nextBtn: 'Next',
+    startTourBtn: 'Show Button Guide',
     startBtn: 'Get Started',
     stepIndicator: (c, t) => `${c} / ${t}`,
-    slides: [
+    tourSteps: [
       {
-        badge: 'Quick Guide',
-        title: 'Core Controls at a Glance',
-        desc: 'Use the 6 side buttons and bottom tabs to navigate effortlessly.',
-        items: [
-          { icon: 'swap-vertical-outline', label: 'Scroll (Swipe Up)', detail: 'Browse 1,000 passages from Bulgyodaejeon.' },
-          { icon: 'flower-outline', label: 'Meditate (Bottom Center)', detail: 'Set timer, music & voice · Tap screen to show controls.' },
-          { icon: 'library-outline', label: 'Library & Settings (Top Right)', detail: 'Saved passages first in Library · Language & theme at top right.' },
-        ],
+        id: 'settings',
+        icon: 'settings-outline',
+        title: 'Settings',
+        desc: 'Adjust language, theme, text size, artwork, narration voice, and local backup anytime.',
+      },
+      {
+        id: 'picker',
+        icon: 'list-outline',
+        title: 'Part & Passage Picker',
+        desc: 'Jump directly to any of the 9 parts of Bulgyodaejeon, chapters, or topic feeds.',
+      },
+      {
+        id: 'share',
+        icon: 'share-social-outline',
+        title: 'Share Card',
+        desc: 'Save or share the current passage and background artwork as a clean image card.',
+      },
+      {
+        id: 'music',
+        icon: 'musical-notes',
+        title: 'Background Music',
+        desc: 'Toggle soft meditative background music on or off with a single tap.',
+      },
+      {
+        id: 'listen',
+        icon: 'volume-medium-outline',
+        title: 'Voice Narration',
+        desc: 'Listen to the displayed teaching read aloud in a calm, deep voice.',
+      },
+      {
+        id: 'like',
+        icon: 'heart-outline',
+        title: 'Save Passage',
+        desc: 'Bookmark resonant teachings to review them in Today, Plans, and Library.',
+      },
+      {
+        id: 'memo',
+        icon: 'bookmark-outline',
+        title: 'Private Journal',
+        desc: 'Record personal reflections and intentions stored strictly on your device.',
+      },
+      {
+        id: 'study',
+        icon: 'book-outline',
+        title: 'Study & Original Text',
+        desc: 'Explore commentary, the 1914 classical original text, and grounded AI study.',
+      },
+      {
+        id: 'tabToday',
+        icon: 'heart-outline',
+        title: 'Today',
+        desc: 'Study one sequential passage daily, schedule verse alarms, and review saved quotes.',
+      },
+      {
+        id: 'tabPlans',
+        icon: 'book-outline',
+        title: 'Reading Plans',
+        desc: 'Follow 7, 9, 30, or 100-day plans step by step and revisit saved teachings.',
+      },
+      {
+        id: 'tabMeditate',
+        icon: 'flower-outline',
+        title: 'Meditate',
+        desc: 'Set timer, music, and narration for immersive meditation. Tap the screen to reveal menus.',
+      },
+      {
+        id: 'tabLibrary',
+        icon: 'library-outline',
+        title: 'Library',
+        desc: 'Browse saved teachings, all 9 parts of Bulgyodaejeon, search, and Manhae’s story.',
       },
     ],
+    slides: [],
   },
   topics: {
     마음: 'Mind',
