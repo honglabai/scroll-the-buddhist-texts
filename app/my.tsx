@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../src/components/ScenicHeroCard';
 import { resolvePageArtwork } from '../src/components/pageArtworks';
@@ -39,6 +40,7 @@ type SettingsTab = 'display' | 'audio' | 'data' | 'info';
 
 export default function MyScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     palette,
     appLanguage,
@@ -172,7 +174,10 @@ export default function MyScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + Math.max(insets.bottom, 0) }]}
+        showsVerticalScrollIndicator={false}
+      >
         {statusMessage && (
           <View style={[styles.banner, { borderColor: palette.coral }]}>
             <Text style={{ color: palette.textPrimary, fontSize: 13, flex: 1 }}>{statusMessage}</Text>

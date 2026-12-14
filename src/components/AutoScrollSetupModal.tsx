@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AutoScrollConfig } from '../domain/types';
 import { useApp } from '../features/app/AppProvider';
 import { getLiquidGlassButtonStyle, LIQUID_RADIUS, MIN_TOUCH_SIZE } from './theme';
@@ -31,6 +32,7 @@ export function AutoScrollSetupModal({
   onStart?: () => void;
 }) {
   const { palette, strings, settings, bookmarks, updateAutoScrollConfig, startAutoScroll } = useApp();
+  const insets = useSafeAreaInsets();
   const [draftOverrides, setDraftOverrides] = useState<Partial<AutoScrollConfig>>({});
 
   const draft: AutoScrollConfig = {
@@ -75,7 +77,7 @@ export function AutoScrollSetupModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { backgroundColor: palette.card }]}>
+        <View style={[styles.sheet, { backgroundColor: palette.card, paddingBottom: 24 + Math.max(insets.bottom, 0) }]}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>

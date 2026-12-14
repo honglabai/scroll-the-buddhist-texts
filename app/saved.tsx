@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PageBgPickerModal } from '../src/components/PageBgPickerModal';
 import { ScenicHeroCard } from '../src/components/ScenicHeroCard';
 import { resolvePageArtwork } from '../src/components/pageArtworks';
@@ -18,6 +19,7 @@ const ALL_FOLDERS_SENTINEL = '__ALL__';
 
 export default function SavedScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     palette,
     appLanguage,
@@ -118,7 +120,7 @@ export default function SavedScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={[styles.list, { paddingBottom: 32 + Math.max(insets.bottom, 0) }]}>
         <ScenicHeroCard
           source={savedHeroArt}
           badgeText={strings.artwork.savedBannerBadge}

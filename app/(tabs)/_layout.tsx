@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter, useSegments } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getLiquidGlassButtonStyle,
   LIQUID_RADIUS,
@@ -27,8 +28,14 @@ export default function TabLayout() {
   } = useApp();
   const router = useRouter();
   const segments = useSegments();
+  const insets = useSafeAreaInsets();
   const onScrollTab = segments[segments.length - 1] === 'scroll';
   const isDark = palette.mode === 'dark' || onScrollTab;
+  // On Android 15+/16+ edge-to-edge (both 3-button and gesture nav), keep the tab bar
+  // cleanly above the system navigation bar so every tab button stays fully tappable.
+  const bottomInset = Math.max(insets.bottom, 0);
+  const tabBarHeight = 68 + bottomInset;
+  const tabBarPaddingBottom = 8 + bottomInset;
 
   return (
     <Tabs
@@ -48,15 +55,15 @@ export default function TabLayout() {
                 borderTopWidth: 0,
                 elevation: 0,
                 shadowOpacity: 0,
-                height: 68,
-                paddingBottom: 8,
+                height: tabBarHeight,
+                paddingBottom: tabBarPaddingBottom,
                 paddingTop: 6,
               }
             : {
                 backgroundColor: isDark ? '#161C17' : '#F7F5EE',
                 borderTopColor: isDark ? '#273129' : '#E4E1D5',
-                height: 68,
-                paddingBottom: 8,
+                height: tabBarHeight,
+                paddingBottom: tabBarPaddingBottom,
                 paddingTop: 6,
               },
         tabBarLabelStyle: onScrollTab

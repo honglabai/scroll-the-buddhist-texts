@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ArtworkPresetId, PageArtworkKey } from '../domain/types';
 import { useApp } from '../features/app/AppProvider';
 import { ARTWORK_PRESET_IDS, ARTWORK_PRESETS, DEFAULT_PAGE_ARTWORK } from './pageArtworks';
@@ -16,12 +17,13 @@ export function PageBgPickerModal({
   onClose: () => void;
 }) {
   const { palette, strings, settings, updatePageArtwork } = useApp();
+  const insets = useSafeAreaInsets();
   const activePresetId = settings.pageArtworkOverrides?.[pageKey] ?? DEFAULT_PAGE_ARTWORK[pageKey];
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { backgroundColor: palette.card }]}>
+        <View style={[styles.sheet, { backgroundColor: palette.card, paddingBottom: 24 + Math.max(insets.bottom, 0) }]}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>

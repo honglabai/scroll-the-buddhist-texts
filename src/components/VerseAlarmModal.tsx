@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { VerseAlarm } from '../domain/types';
 import { useApp, type FeedItem } from '../features/app/AppProvider';
 import { getLocalizedSourceRef, getLocalizedTopicLabel } from '../i18n/strings';
@@ -37,6 +38,7 @@ export function VerseAlarmModal({
 }) {
   const { palette, appLanguage, strings, upsertVerseAlarm, deleteVerseAlarm, triggerVerseAlarmPreview } =
     useApp();
+  const insets = useSafeAreaInsets();
 
   const [hour, setHour] = useState(8);
   const [minute, setMinute] = useState(0);
@@ -106,7 +108,16 @@ export function VerseAlarmModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: palette.card,
+              borderColor: palette.border,
+              paddingBottom: Math.max(insets.bottom, 0),
+            },
+          ]}
+        >
           <View style={[styles.header, { borderBottomColor: palette.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: palette.textPrimary }]}>{strings.verseAlarm.modalTitle}</Text>

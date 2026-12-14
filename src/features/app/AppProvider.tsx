@@ -47,6 +47,7 @@ import {
   showWebVerseNotification,
 } from '../../services/notificationService';
 import { shareVerse } from '../../services/shareService';
+import { bgmController } from '../../services/bgmService';
 import { speakSegment, stopSpeaking } from '../../services/ttsService';
 
 const LOCAL_PROFILE_ID = 'local';
@@ -454,7 +455,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
 
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
+      const active = state === 'active';
+      bgmController.setAppActive(active);
+      if (!active) {
         stopSpeaking();
         setTtsActiveSegmentId(null);
       }

@@ -900,7 +900,11 @@ export default function ScrollReaderScreen() {
           <View
             style={[
               styles.bottomSheet,
-              { backgroundColor: palette.surfaceElevated, borderColor: palette.border },
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: palette.border,
+                paddingBottom: 16 + Math.max(insets.bottom, 0),
+              },
             ]}
           >
             <View style={styles.sheetHeader}>

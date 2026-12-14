@@ -13,6 +13,7 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canShareSegmentText } from '../domain/readingRules';
 import { useApp, type FeedItem } from '../features/app/AppProvider';
 import {
@@ -278,6 +279,7 @@ export function ViralShareModal({
   onClose: () => void;
 }) {
   const { appLanguage, strings } = useApp();
+  const insets = useSafeAreaInsets();
   const [preset, setPreset] = useState<CardStylePreset>('scenic');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -384,7 +386,7 @@ export function ViralShareModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: 20 + Math.max(insets.bottom, 0) }]}>
           <View style={styles.header}>
             <View>
               <Text style={styles.title}>{strings.viralModal.title}</Text>

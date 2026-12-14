@@ -3,6 +3,11 @@ import { Platform } from 'react-native';
 import { canReadWithTTS } from '../domain/readingRules';
 import type { AppLanguage, RightsManifestEntry, TtsTonePreset } from '../domain/types';
 import { bgmController } from './bgmService';
+import {
+  ensureNativeAudioMode,
+  getExpoAudioModule,
+  type NativeAudioPlayerLike,
+} from './nativeAudioMode';
 
 export interface TtsSpeakResult {
   started: boolean;
@@ -95,48 +100,65 @@ interface TtsManifestShape {
   files: string[];
 }
 
-const TTS_BASE_URL =
-  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_TTS_BASE_URL
-    ? process.env.EXPO_PUBLIC_TTS_BASE_URL.replace(/\/$/, '')
-    : '') || '/audio/tts';
+const DEFAULT_NATIVE_TTS_BASE_URL = 'https://scroll-the-buddhist-texts.vercel.app/audio/tts';
+
+export function resolveTtsBaseUrl(): string {
+  const envUrl =
+    typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_TTS_BASE_URL
+      ? process.env.EXPO_PUBLIC_TTS_BASE_URL.replace(/\/$/, '')
+      : '';
+  if (envUrl) return envUrl;
+  return Platform.OS === 'web' ? '/audio/tts' : DEFAULT_NATIVE_TTS_BASE_URL;
+}
 
 const manifestFilesCacheByLang = new Map<'ko' | 'en', Set<string>>();
 const manifestLoadPromiseByLang = new Map<'ko' | 'en', Promise<Set<string>>>();
 
 function getStudioLangBaseUrl(lang: 'ko' | 'en'): string {
-  return lang === 'en' ? `${TTS_BASE_URL}/en` : TTS_BASE_URL;
+  const baseUrl = resolveTtsBaseUrl();
+  return lang === 'en' ? `${baseUrl}/en` : baseUrl;
+}
+
+async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, { cache: 'no-cache' });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { cache: 'no-cache', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function loadStudioManifest(lang: 'ko' | 'en' = 'ko'): Promise<Set<string>> {
   const cached = manifestFilesCacheByLang.get(lang);
-  if (cached) return cached;
+  if (cached && cached.size > 0) return cached;
   const inflight = manifestLoadPromiseByLang.get(lang);
   if (inflight) return inflight;
 
   const baseUrl = getStudioLangBaseUrl(lang);
   const promise = (async () => {
     try {
-      const res = await fetch(`${baseUrl}/manifest.json`, { cache: 'no-cache' });
+      const res = await fetchWithTimeout(`${baseUrl}/manifest.json`, 5000);
       if (!res.ok) {
-        const empty = new Set<string>();
-        manifestFilesCacheByLang.set(lang, empty);
-        return empty;
+        return new Set<string>();
       }
       const ct = res.headers.get('content-type') ?? '';
       if (!ct.includes('json')) {
-        const empty = new Set<string>();
-        manifestFilesCacheByLang.set(lang, empty);
-        return empty;
+        return new Set<string>();
       }
       const json = (await res.json()) as Partial<TtsManifestShape>;
       const list = Array.isArray(json.files) ? json.files : [];
       const set = new Set(list);
-      manifestFilesCacheByLang.set(lang, set);
+      // Only cache non-empty manifests so transient offline states recover automatically when back online
+      if (set.size > 0) {
+        manifestFilesCacheByLang.set(lang, set);
+      }
       return set;
     } catch {
-      const empty = new Set<string>();
-      manifestFilesCacheByLang.set(lang, empty);
-      return empty;
+      return new Set<string>();
     } finally {
       manifestLoadPromiseByLang.delete(lang);
     }
@@ -155,11 +177,19 @@ export function __resetTtsManifestForTest(files?: string[], lang: 'ko' | 'en' = 
   manifestLoadPromiseByLang.clear();
 }
 
+// Web studio audio state
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeAudioFadeTimer: ReturnType<typeof setInterval> | null = null;
 let preloadedAudioEl: HTMLAudioElement | null = null;
 let preloadedSegmentId: string | null = null;
 let eqAudioCtx: AudioContext | null = null;
+
+// Native (Android / iOS) expo-audio studio playback state
+let activeNativePlayer: NativeAudioPlayerLike | null = null;
+let activeNativeSub: { remove(): void } | null = null;
+let activeNativeLoadTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Shared session state
 let activeSpeechSessionId = 0;
 let activeClauseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -174,6 +204,13 @@ function clearStudioFadeTimer(): void {
   if (activeAudioFadeTimer) {
     clearInterval(activeAudioFadeTimer);
     activeAudioFadeTimer = null;
+  }
+}
+
+function clearNativeLoadTimer(): void {
+  if (activeNativeLoadTimer) {
+    clearTimeout(activeNativeLoadTimer);
+    activeNativeLoadTimer = null;
   }
 }
 
@@ -196,8 +233,35 @@ function rampStudioVolume(audio: HTMLAudioElement, target: number, durationMs: n
   }, 15);
 }
 
+function stopNativeStudioAudio(): void {
+  clearNativeLoadTimer();
+  if (activeNativeSub) {
+    try {
+      activeNativeSub.remove();
+    } catch {
+      // Ignore cleanup errors
+    }
+    activeNativeSub = null;
+  }
+  if (activeNativePlayer) {
+    const player = activeNativePlayer;
+    activeNativePlayer = null;
+    try {
+      player.pause();
+    } catch {
+      // Ignore pause errors
+    }
+    try {
+      player.remove();
+    } catch {
+      // Ignore dispose errors
+    }
+  }
+}
+
 function stopStudioAudio(): void {
   clearStudioFadeTimer();
+  stopNativeStudioAudio();
   if (activeAudioEl) {
     const el = activeAudioEl;
     activeAudioEl = null;
@@ -261,23 +325,164 @@ export async function preloadStudioAudio(
   lang: 'ko' | 'en' = 'ko'
 ): Promise<void> {
   const preloadKey = segmentId ? `${lang}:${segmentId}` : null;
-  if (
-    Platform.OS !== 'web' ||
-    typeof window === 'undefined' ||
-    typeof Audio === 'undefined' ||
-    !segmentId ||
-    preloadedSegmentId === preloadKey
-  ) {
+  if (!segmentId || preloadedSegmentId === preloadKey) {
     return;
   }
+
   const files = await loadStudioManifest(lang);
   const fileName = `${segmentId}.mp3`;
   if (!files.has(fileName)) return;
 
-  preloadedSegmentId = preloadKey;
-  const el = new Audio(`${getStudioLangBaseUrl(lang)}/${fileName}`);
-  el.preload = 'auto';
-  preloadedAudioEl = el;
+  const audioUrl = `${getStudioLangBaseUrl(lang)}/${fileName}`;
+
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    preloadedSegmentId = preloadKey;
+    const el = new Audio(audioUrl);
+    el.preload = 'auto';
+    preloadedAudioEl = el;
+    return;
+  }
+
+  const mod = getExpoAudioModule();
+  if (mod?.preload) {
+    preloadedSegmentId = preloadKey;
+    try {
+      await mod.preload({ uri: audioUrl });
+    } catch {
+      // Non-fatal preload failure
+    }
+  }
+}
+
+async function tryPlayNativeStudioAudio(params: {
+  segmentId?: string;
+  lang: 'ko' | 'pi' | 'zh' | 'en';
+  preferStudioAudio?: boolean;
+  rate: number;
+  tone?: TtsTonePreset;
+  bgmDucking?: boolean;
+  onDone?: () => void;
+  onStopped?: () => void;
+  onError?: (err: Error) => void;
+}): Promise<boolean> {
+  if (
+    Platform.OS === 'web' ||
+    !params.segmentId ||
+    !params.preferStudioAudio ||
+    (params.lang !== 'ko' && params.lang !== 'en')
+  ) {
+    return false;
+  }
+
+  const mod = getExpoAudioModule();
+  if (!mod) return false;
+
+  const studioLang: 'ko' | 'en' = params.lang;
+  const files = await loadStudioManifest(studioLang);
+  const fileName = `${params.segmentId}.mp3`;
+  if (!files.has(fileName)) {
+    return false;
+  }
+
+  const audioUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
+  const profile = getToneProfile(params.tone);
+  const sessionId = ++activeSpeechSessionId;
+
+  const audioModeOk = await ensureNativeAudioMode();
+  if (!audioModeOk || sessionId !== activeSpeechSessionId) {
+    return false;
+  }
+
+  try {
+    stopStudioAudio();
+    const player = mod.createAudioPlayer({ uri: audioUrl }, { updateInterval: 150 });
+    player.loop = false;
+    player.volume = 1.0;
+
+    const normalizedRate = Math.min(
+      1.3,
+      Math.max(0.8, Number(((params.rate / 0.85) * profile.studioRateMultiplier).toFixed(3)))
+    );
+    try {
+      player.shouldCorrectPitch = true;
+      player.setPlaybackRate(normalizedRate, 'high');
+    } catch {
+      try {
+        player.playbackRate = normalizedRate;
+      } catch {
+        // Use default 1.0x rate if device player rejects rate changes
+      }
+    }
+
+    if (params.bgmDucking === true) {
+      bgmController.setDucked(true);
+    }
+
+    activeNativePlayer = player;
+    let settledStart = false;
+    let finished = false;
+
+    const startedPromise = new Promise<boolean>((resolveStart) => {
+      const resolveOnce = (ok: boolean) => {
+        if (settledStart) return;
+        settledStart = true;
+        clearNativeLoadTimer();
+        resolveStart(ok);
+      };
+
+      activeNativeSub = player.addListener('playbackStatusUpdate', (status) => {
+        if (sessionId !== activeSpeechSessionId || player !== activeNativePlayer) return;
+
+        if (status.error) {
+          stopNativeStudioAudio();
+          bgmController.setDucked(false);
+          if (!settledStart) {
+            resolveOnce(false);
+          } else if (!finished) {
+            finished = true;
+            params.onError?.(new Error(String(status.error)));
+          }
+          return;
+        }
+
+        if (!settledStart && (status.isLoaded || (status.currentTime ?? 0) > 0)) {
+          resolveOnce(true);
+        }
+
+        if (status.didJustFinish && !finished) {
+          finished = true;
+          resolveOnce(true);
+          stopNativeStudioAudio();
+          if (params.bgmDucking === true) {
+            bgmController.setDucked(false);
+          }
+          params.onDone?.();
+        }
+      });
+
+      // Wait briefly for network stream load; if offline or unreachable, fall back cleanly to expo-speech
+      activeNativeLoadTimer = setTimeout(() => {
+        if (!settledStart) {
+          stopNativeStudioAudio();
+          bgmController.setDucked(false);
+          resolveOnce(false);
+        }
+      }, 5000);
+
+      player.play();
+
+      if (player.isLoaded) {
+        resolveOnce(true);
+      }
+    });
+
+    return await startedPromise;
+  } catch {
+    stopStudioAudio();
+    bgmController.setDucked(false);
+    return false;
+  }
 }
 
 async function tryPlayStudioAudio(params: {
@@ -291,8 +496,11 @@ async function tryPlayStudioAudio(params: {
   onStopped?: () => void;
   onError?: (err: Error) => void;
 }): Promise<boolean> {
+  if (Platform.OS !== 'web') {
+    return tryPlayNativeStudioAudio(params);
+  }
+
   if (
-    Platform.OS !== 'web' ||
     typeof window === 'undefined' ||
     typeof Audio === 'undefined' ||
     !params.segmentId ||
@@ -365,10 +573,18 @@ async function tryPlayStudioAudio(params: {
 }
 
 export function pickCalmMaleVoice(voices: Speech.Voice[], langPrefix: string): string | undefined {
-  const matching = voices.filter((v) =>
+  const allMatching = voices.filter((v) =>
     v.language.toLowerCase().startsWith(langPrefix.toLowerCase())
   );
-  if (matching.length === 0) return undefined;
+  if (allMatching.length === 0) return undefined;
+
+  // On Android, network-only TTS voices (e.g. *-network) silently fail when offline or restricted.
+  // Prefer local/offline voices whenever available on Android.
+  const localMatching =
+    Platform.OS === 'android'
+      ? allMatching.filter((v) => !`${v.name} ${v.identifier}`.toLowerCase().includes('network'))
+      : allMatching;
+  const matching = localMatching.length > 0 ? localMatching : allMatching;
 
   const maleHints = [
     'injoon',
@@ -474,20 +690,20 @@ export async function speakSegment(params: {
   try {
     await stopSpeaking();
 
-    // 1. Prefer pre-generated studio low-baritone MP3 when listed in manifest.json
+    // 1. Prefer pre-generated studio low-baritone MP3 when listed in manifest.json (Web & Native)
     if (await tryPlayStudioAudio(params)) {
       return { started: true };
     }
 
     // 2. Fallback to device/browser TTS tuned to low-baritone male delivery
-    const voices = await Speech.getAvailableVoicesAsync();
+    const voices = await Speech.getAvailableVoicesAsync().catch(() => [] as Speech.Voice[]);
     const targetLang = languageMap[params.lang] ?? (isEn ? 'en-US' : 'ko-KR');
     const langPrefix = targetLang.slice(0, 2);
     const hasVoice =
       voices.length === 0 ||
       voices.some((v) => v.language.toLowerCase().startsWith(langPrefix.toLowerCase()));
 
-    if (!hasVoice) {
+    if (!hasVoice && Platform.OS !== 'android') {
       return {
         started: false,
         reason: isEn
@@ -498,7 +714,11 @@ export async function speakSegment(params: {
 
     const profile = getToneProfile(params.tone);
     const chosenVoice = params.voiceId || pickCalmMaleVoice(voices, langPrefix);
-    const calmRate = Math.min(1.2, Math.max(0.48, params.rate * profile.fallbackRateMultiplier));
+    const calmRate = Math.min(1.2, Math.max(0.55, params.rate * profile.fallbackRateMultiplier));
+    // Android expo-speech uses Locale.Builder().setLanguage(lang) which accepts 2-letter ISO codes ("ko"/"en")
+    // and throws IllformedLocaleException on "ko-KR". Also keep Android pitch >= 0.72 for clear output.
+    const speechLanguage = Platform.OS === 'android' ? langPrefix : targetLang;
+    const speechPitch = Platform.OS === 'android' ? Math.max(0.72, profile.fallbackPitch) : profile.fallbackPitch;
     const clauses = splitDharmaClauses(params.text, profile);
     const sessionId = ++activeSpeechSessionId;
 
@@ -516,9 +736,9 @@ export async function speakSegment(params: {
       }
 
       Speech.speak(clause.text, {
-        language: targetLang,
+        language: speechLanguage,
         rate: calmRate,
-        pitch: profile.fallbackPitch,
+        pitch: speechPitch,
         voice: chosenVoice,
         onDone: () => {
           if (sessionId !== activeSpeechSessionId) return;
