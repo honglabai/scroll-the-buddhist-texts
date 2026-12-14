@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { canReadWithTTS } from '../domain/readingRules';
+import { computeVerseCardStageLayout } from '../domain/verseCardLayout';
 import type { AppLanguage, FontScaleLevel } from '../domain/types';
 import type { FeedItem } from '../features/app/AppProvider';
 import {
@@ -143,6 +144,13 @@ export function VerseCard({
   const progressPct = total > 0 ? Math.min(100, Math.round(((index + 1) / total) * 100)) : 0;
   const isCompact = cardHeight < 650;
   const topHeaderClearance = topInset + 52 + extraTopOffset;
+  const stageLayout = computeVerseCardStageLayout({
+    cardHeight,
+    topInset,
+    topHeaderClearance,
+    bottomInset,
+    immersive,
+  });
 
   return (
     <View style={[styles.fullContainer, { height: cardHeight }]}>
@@ -166,7 +174,7 @@ export function VerseCard({
         />
       )}
 
-      {/* Full-Screen Content Stage (Strictly centered horizontally to match Meditation view) */}
+      {/* Full-Screen Content Stage (Category oval & verse begin at upper 1/3 of screen) */}
       <View
         style={[
           styles.contentStage,
@@ -174,28 +182,29 @@ export function VerseCard({
             ? {
                 paddingLeft: 20,
                 paddingRight: 20,
-                paddingTop: topInset + 16,
-                paddingBottom: 20,
+                paddingTop: stageLayout.paddingTop,
+                paddingBottom: stageLayout.paddingBottom,
               }
             : {
                 paddingLeft: 56,
                 paddingRight: 56,
-                paddingTop: topHeaderClearance + 22,
-                paddingBottom: bottomInset + 36,
+                paddingTop: stageLayout.paddingTop,
+                paddingBottom: stageLayout.paddingBottom,
               },
         ]}
       >
         <View style={styles.centeredPassage}>
-          {/* Topic Subtitle in Centered Oval Pill matching Passage Font, lifted 1 line above */}
+          {/* Topic Subtitle in Centered Oval Pill matching Passage Font */}
           <View
             style={[
               styles.topicPill,
               getLiquidGlassButtonStyle('darkGlass', 'dark'),
               { borderRadius: 999 },
-              immersive && { paddingHorizontal: 18, paddingVertical: 6, marginBottom: 20 },
+              immersive && { paddingHorizontal: 18, paddingVertical: 6, marginBottom: 16 },
             ]}
           >
             <Text
+              allowFontScaling={false}
               style={[
                 styles.topicCaption,
                 OUTLINED_WHITE_TEXT_STYLE,
@@ -207,15 +216,13 @@ export function VerseCard({
             </Text>
           </View>
 
-          {/* Centered Hero Scripture Passage / Teaching — Generous vertical space in Meditation */}
+          {/* Centered Hero Scripture Passage / Teaching — starts directly under category pill at 1/3 */}
           <ScrollView
             style={{
-              maxHeight: immersive
-                ? Math.max(320, cardHeight - topInset - 140)
-                : Math.max(220, cardHeight - topHeaderClearance - bottomInset - 140),
+              maxHeight: stageLayout.quoteMaxHeight,
               width: '100%',
             }}
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            contentContainerStyle={{ alignItems: 'center' }}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled
           >
@@ -226,6 +233,7 @@ export function VerseCard({
               style={styles.quotePressable}
             >
               <Text
+                allowFontScaling={false}
                 {...KEEP_ALL_TEXT_PROPS}
                 style={[
                   styles.quoteBody,
@@ -245,6 +253,7 @@ export function VerseCard({
 
           {/* Source Reference & Page Attribution */}
           <Text
+            allowFontScaling={false}
             {...KEEP_ALL_TEXT_PROPS}
             style={[
               styles.sourceCitation,
@@ -266,7 +275,7 @@ export function VerseCard({
             style={[styles.bottomSwipeCue, { bottom: bottomInset + 8 }]}
           >
             <Ionicons name="chevron-up" size={16} color="#FFFFFF" style={{ marginBottom: -4 }} />
-            <Text style={[styles.bottomSwipeText, OUTLINED_WHITE_TEXT_STYLE]}>
+            <Text allowFontScaling={false} style={[styles.bottomSwipeText, OUTLINED_WHITE_TEXT_STYLE]}>
               {strings.shortCard.swipeNextHint}
             </Text>
           </Pressable>
@@ -344,7 +353,7 @@ export function VerseCard({
         />
 
         <View style={[styles.percentBadge, getLiquidGlassButtonStyle('darkGlass', 'dark')]} accessibilityLabel={`${progressPct}%`}>
-          <Text style={[styles.percentBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>{progressPct}%</Text>
+          <Text allowFontScaling={false} style={[styles.percentBadgeText, OUTLINED_WHITE_TEXT_STYLE]}>{progressPct}%</Text>
         </View>
       </View>
       )}
@@ -477,11 +486,11 @@ function ShortsActionButton({
         <Ionicons name={icon} size={compact ? 18 : 20} color={iconColor} />
         {typeof badge === 'number' && badge > 0 && (
           <View style={[styles.badgeDot, { backgroundColor: badgeColor ?? '#C95B4B' }]}>
-            <Text style={styles.badgeText}>{badge}</Text>
+            <Text allowFontScaling={false} style={styles.badgeText}>{badge}</Text>
           </View>
         )}
       </View>
-      <Text style={[styles.shortsBtnLabel, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
+      <Text allowFontScaling={false} style={[styles.shortsBtnLabel, OUTLINED_WHITE_TEXT_STYLE]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -517,11 +526,11 @@ const styles = StyleSheet.create({
     paddingRight: 56,
     paddingTop: 6,
     paddingBottom: 38,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
   },
   centeredPassage: {
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     gap: 10,
   },
   topicPill: {
@@ -529,7 +538,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 5,
     borderRadius: 999,
-    marginBottom: 18,
+    marginBottom: 14,
   },
   topicCaption: {
     fontSize: 13,

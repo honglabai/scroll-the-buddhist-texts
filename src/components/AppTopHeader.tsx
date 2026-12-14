@@ -96,6 +96,7 @@ export function AppTopHeader() {
           <BrandLotusMark size={onScrollTab ? 28 : 30} />
           <View style={styles.titleCol}>
             <Text
+              allowFontScaling={false}
               style={[
                 styles.brandTitle,
                 onScrollTab ? OUTLINED_WHITE_TEXT_STYLE : { color: palette.textPrimary },
@@ -105,6 +106,7 @@ export function AppTopHeader() {
               {strings.appName}
             </Text>
             <Text
+              allowFontScaling={false}
               style={[
                 styles.brandSub,
                 onScrollTab ? [styles.brandSubOverlay, OUTLINED_WHITE_TEXT_STYLE] : { color: palette.textSecondary },

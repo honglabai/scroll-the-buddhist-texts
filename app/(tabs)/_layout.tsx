@@ -41,6 +41,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: onScrollTab ? '#FFFFFF' : palette.coral,
         tabBarInactiveTintColor: onScrollTab ? '#FFFFFF' : isDark ? '#97A39B' : '#7A766E',
         tabBarStyle: meditationImmersive
