@@ -27,7 +27,7 @@ export function BrandLotusMark({ size = 34 }: { size?: number }) {
 const styles = StyleSheet.create({
   wrap: {
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(196, 164, 98, 0.45)',
+    marginVertical: 0,
+    paddingVertical: 0,
   },
 });

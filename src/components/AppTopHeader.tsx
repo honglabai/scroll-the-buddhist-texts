@@ -93,7 +93,7 @@ export function AppTopHeader() {
           accessibilityRole="button"
           accessibilityLabel={strings.appName}
         >
-          <BrandLotusMark size={onScrollTab ? 28 : 30} />
+          <BrandLotusMark size={APP_TOP_HEADER_CONTENT_HEIGHT} />
           <View style={styles.titleCol}>
             <Text
               allowFontScaling={false}
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   bar: {
     width: '100%',
     paddingHorizontal: 14,
-    paddingBottom: 6,
+    paddingBottom: 0,
   },
   barOverlay: {
     position: 'absolute',
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   innerRow: {
-    height: APP_TOP_HEADER_CONTENT_HEIGHT - 6,
+    height: APP_TOP_HEADER_CONTENT_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

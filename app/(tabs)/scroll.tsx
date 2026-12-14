@@ -86,7 +86,7 @@ export default function ScrollReaderScreen() {
     clearTargetSegment,
   } = useApp();
 
-  const [feedHeight, setFeedHeight] = useState(640);
+  const [feedHeight, setFeedHeight] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTab, setPickerTab] = useState<PickerTab>('chapter');
   const [studyItem, setStudyItem] = useState<FeedItem | null>(null);
@@ -120,6 +120,8 @@ export default function ScrollReaderScreen() {
     feedHeightRef.current = feedHeight;
     if (
       !meditationActiveRef.current &&
+      prevHeight > 0 &&
+      feedHeight > 0 &&
       prevHeight !== feedHeight &&
       feedItems.length > 0 &&
       currentSegmentIndexRef.current > 0
@@ -441,8 +443,8 @@ export default function ScrollReaderScreen() {
   ]);
 
   const onFeedLayout = (e: { nativeEvent: { layout: { height: number } } }) => {
-    const h = Math.round(e.nativeEvent.layout.height);
-    if (h > 200 && Math.abs(h - feedHeight) > 4) {
+    const h = e.nativeEvent.layout.height;
+    if (h > 200 && Math.abs(h - feedHeight) > 0.5) {
       setFeedHeight(h);
     }
   };
@@ -670,6 +672,8 @@ export default function ScrollReaderScreen() {
           <View style={[styles.center, { backgroundColor: palette.background }]}>
             <Text style={{ color: palette.textSecondary, fontSize: 15 }}>{strings.home.emptyFeed}</Text>
           </View>
+        ) : feedHeight <= 0 ? (
+          <View style={styles.feedList} />
         ) : autoScrollRunning && activeMeditationItem ? (
           <View style={styles.feedList}>
             <MeditationSlideStage
@@ -697,6 +701,7 @@ export default function ScrollReaderScreen() {
                     isBgmEnabled={bgmEnabled}
                     scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
                     immersive={meditationImmersive}
+                    isMeditation
                     canGoNext={false}
                     onNext={() => {}}
                     onToggleBgm={() => {}}
@@ -728,6 +733,7 @@ export default function ScrollReaderScreen() {
                   isBgmEnabled={bgmEnabled}
                   scenicBackdropActive={Boolean(settings.scrollBackdropEnabled)}
                   immersive={meditationImmersive}
+                  isMeditation
                   canGoNext={feedItems.length > 1}
                   onNext={advanceMeditationNext}
                   onToggleBgm={() => bgmController.toggle()}
@@ -751,6 +757,7 @@ export default function ScrollReaderScreen() {
           </View>
         ) : (
           <FlatList
+            key={`feed-${Math.round(feedHeight)}`}
             ref={flatListRef}
             style={styles.feedList}
             data={feedItems}
@@ -759,18 +766,32 @@ export default function ScrollReaderScreen() {
                 ? currentSegmentIndex
                 : undefined
             }
-            extraData={`${meditationImmersive}-${ttsActiveSegmentId ?? ''}-${bgmEnabled}`}
+            extraData={`${Math.round(feedHeight)}-${meditationImmersive}-${ttsActiveSegmentId ?? ''}-${bgmEnabled}`}
             keyExtractor={(item) => item.segment.id}
             pagingEnabled
-            snapToInterval={feedHeight}
-            snapToAlignment="start"
+            disableIntervalMomentum
             decelerationRate="fast"
+            overScrollMode="never"
+            bounces={false}
+            snapToInterval={Platform.OS === 'web' ? feedHeight : undefined}
+            snapToAlignment={Platform.OS === 'web' ? 'start' : undefined}
             showsVerticalScrollIndicator={false}
             getItemLayout={(_, index) => ({
               length: feedHeight,
               offset: feedHeight * index,
               index,
             })}
+            onMomentumScrollEnd={(e) => {
+              if (meditationActiveRef.current || feedHeight <= 0) return;
+              const pageIdx = Math.max(
+                0,
+                Math.min(feedItems.length - 1, Math.round(e.nativeEvent.contentOffset.y / feedHeight))
+              );
+              const landed = feedItems[pageIdx];
+              if (landed && pageIdx !== currentSegmentIndexRef.current) {
+                onSegmentFocusedRef.current(landed.segment.id, pageIdx);
+              }
+            }}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
             onScrollToIndexFailed={() => {}}

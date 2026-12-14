@@ -52,6 +52,7 @@ interface VerseCardProps {
   isBgmEnabled?: boolean;
   scenicBackdropActive?: boolean;
   immersive?: boolean;
+  isMeditation?: boolean;
   canGoNext: boolean;
   onNext: () => void;
   onToggleBgm?: () => void;
@@ -80,6 +81,7 @@ export function VerseCard({
   isTtsActive,
   isBgmEnabled = true,
   immersive = false,
+  isMeditation = false,
   canGoNext,
   onNext,
   onToggleBgm,
@@ -150,6 +152,7 @@ export function VerseCard({
     topHeaderClearance,
     bottomInset,
     immersive,
+    isMeditation,
   });
 
   return (
@@ -224,7 +227,8 @@ export function VerseCard({
             }}
             contentContainerStyle={{ alignItems: 'center' }}
             showsVerticalScrollIndicator={false}
-            nestedScrollEnabled
+            scrollEnabled={primaryQuoteText.length > 140}
+            nestedScrollEnabled={primaryQuoteText.length > 140}
           >
             <Pressable
               onPress={() => setLongReadOpen(true)}
