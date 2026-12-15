@@ -10,7 +10,7 @@ import { VerseAlarmPopup } from '../src/components/VerseAlarmPopup';
 import { AppProvider, useApp } from '../src/features/app/AppProvider';
 
 function RootNavigator() {
-  const { palette, ready, settings } = useApp();
+  const { palette, ready } = useApp();
   const router = useRouter();
   const pathname = usePathname();
   const handledLaunchRef = useRef(false);
@@ -19,11 +19,12 @@ function RootNavigator() {
   useEffect(() => {
     if (!ready || handledLaunchRef.current) return;
     handledLaunchRef.current = true;
-    // On normal launches after initial onboarding, land directly on the Scroll screen.
-    if (settings.onboardingCompleted && (pathname === '/' || pathname === '/index')) {
+    // Always land directly on the Scroll screen (language is auto-detected from OS locale;
+    // on first launch the interactive spotlight tutorial runs right over the Scroll screen).
+    if (pathname === '/' || pathname === '/index') {
       router.replace('/(tabs)/scroll');
     }
-  }, [ready, settings.onboardingCompleted, pathname, router]);
+  }, [ready, pathname, router]);
 
   const onScrollTab = pathname.includes('/scroll');
 

@@ -7,17 +7,18 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { AppLanguage } from '../domain/types';
+import {
+  computeTutorialSpotlightRect,
+  type SpotlightRect,
+  type TourStepId,
+} from '../domain/tutorialLayout';
 import { useApp } from '../features/app/AppProvider';
-import { APP_TOP_HEADER_CONTENT_HEIGHT } from './AppTopHeader';
-import { BrandLotusMark } from './BrandLotusMark';
 import {
   getLiquidGlassButtonStyle,
   KEEP_ALL_TEXT_PROPS,
@@ -25,28 +26,7 @@ import {
   LIQUID_RADIUS,
 } from './theme';
 
-type TourStepId =
-  | 'settings'
-  | 'picker'
-  | 'share'
-  | 'music'
-  | 'listen'
-  | 'like'
-  | 'memo'
-  | 'study'
-  | 'tabToday'
-  | 'tabPlans'
-  | 'tabMeditate'
-  | 'tabLibrary';
-
 type ArrowDir = 'up' | 'down' | 'right';
-
-interface SpotlightRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 function getArrowDir(id: TourStepId): ArrowDir {
   if (id === 'settings' || id === 'picker') return 'up';
@@ -54,57 +34,6 @@ function getArrowDir(id: TourStepId): ArrowDir {
     return 'down';
   }
   return 'right';
-}
-
-function computeFallbackRect(
-  id: TourStepId,
-  width: number,
-  height: number,
-  topInset: number,
-  bottomInset: number
-): SpotlightRect {
-  const topSafe = Math.max(topInset, 6);
-  const tabBarH = 68;
-  const tabW = width / 5;
-  const tabY = height - tabBarH + 4;
-
-  if (id === 'settings') {
-    return { x: width - 14 - 34, y: topSafe + 4, width: 34, height: 34 };
-  }
-  if (id === 'picker') {
-    return { x: width - 10 - 96, y: topSafe + APP_TOP_HEADER_CONTENT_HEIGHT + 2, width: 96, height: 34 };
-  }
-  if (id === 'tabToday') {
-    return { x: tabW * 0 + (tabW - 56) / 2, y: tabY, width: 56, height: 56 };
-  }
-  if (id === 'tabPlans') {
-    return { x: tabW * 1 + (tabW - 58) / 2, y: tabY, width: 58, height: 56 };
-  }
-  if (id === 'tabMeditate') {
-    return { x: tabW * 2 + (tabW - 60) / 2, y: tabY, width: 60, height: 56 };
-  }
-  if (id === 'tabLibrary') {
-    return { x: tabW * 4 + (tabW - 56) / 2, y: tabY, width: 56, height: 56 };
-  }
-
-  // Right-side vertical action rail (공유 → 음악 → 낭독 → 찜 → 메모 → 원문 + % badge)
-  const isCompact = height < 700;
-  const iconSize = isCompact ? 36 : 40;
-  const itemH = iconSize + 15; // icon + label
-  const gap = isCompact ? 5 : 8;
-  const percentH = 22;
-  const railBottom = height - (tabBarH + bottomInset + (isCompact ? 8 : 14));
-  const railOrder: TourStepId[] = ['share', 'music', 'listen', 'like', 'memo', 'study'];
-  const idx = railOrder.indexOf(id);
-  const fromBottom = railOrder.length - 1 - Math.max(0, idx);
-  const y = railBottom - percentH - gap - (fromBottom + 1) * itemH - fromBottom * gap;
-
-  return {
-    x: width - 8 - iconSize - 2,
-    y,
-    width: iconSize + 4,
-    height: itemH,
-  };
 }
 
 function queryWebButtonRect(
@@ -123,7 +52,7 @@ function queryWebButtonRect(
     for (const node of nodes) {
       const rect = node.getBoundingClientRect();
       if (rect.width < 12 || rect.height < 12) continue;
-      if (isBottomTab && rect.top < viewportHeight - 110) continue;
+      if (isBottomTab && rect.top < viewportHeight - 160) continue;
       if (isTopBar && rect.top > 180) continue;
       if (!isBottomTab && !isTopBar && (rect.top < 120 || rect.top > viewportHeight - 70)) continue;
       return {
@@ -138,37 +67,35 @@ function queryWebButtonRect(
 }
 
 export function OnboardingTutorialModal() {
-  const {
-    palette,
-    appLanguage,
-    strings,
-    onboardingVisible,
-    setAppLanguage,
-    completeOnboarding,
-  } = useApp();
+  const { palette, strings, onboardingVisible, completeOnboarding } = useApp();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const windowDims = useWindowDimensions();
 
-  const [phase, setPhase] = useState<'language' | 'tour'>('language');
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   const [tourIndex, setTourIndex] = useState(0);
   const [measuredRect, setMeasuredRect] = useState<SpotlightRect | null>(null);
   const [arrowAnim] = useState(() => new Animated.Value(0));
+
+  const width = stageSize?.width ?? windowDims.width;
+  const height = stageSize?.height ?? windowDims.height;
 
   const tourSteps = strings.onboarding.tourSteps;
   const currentTourStep = tourSteps[tourIndex] ?? tourSteps[0];
   const isLastTourStep = tourIndex >= tourSteps.length - 1;
 
-  const serifFont = Platform.select({
-    ios: 'AppleMyungjo',
-    android: 'serif',
-    web: appLanguage === 'en' ? '"Noto Serif", Georgia, serif' : '"Noto Serif KR", Georgia, serif',
-  });
+  // Ensure the live Scroll screen is shown underneath immediately when onboarding opens
+  useEffect(() => {
+    if (!onboardingVisible) return;
+    if (!pathname.includes('/scroll')) {
+      router.replace('/(tabs)/scroll');
+    }
+  }, [onboardingVisible, pathname, router]);
 
   // Gentle arrow bounce animation during interactive tour
   useEffect(() => {
-    if (!onboardingVisible || phase !== 'tour') return;
+    if (!onboardingVisible) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(arrowAnim, {
@@ -187,7 +114,7 @@ export function OnboardingTutorialModal() {
     );
     loop.start();
     return () => loop.stop();
-  }, [arrowAnim, onboardingVisible, phase]);
+  }, [arrowAnim, onboardingVisible]);
 
   // Map each tour step to its candidate accessibilityLabels on the live Scroll screen
   const candidateLabels = useMemo<Record<TourStepId, string[]>>(
@@ -210,7 +137,7 @@ export function OnboardingTutorialModal() {
 
   // Measure live target button on Web whenever tour step or viewport changes
   useEffect(() => {
-    if (!onboardingVisible || phase !== 'tour' || !currentTourStep) return;
+    if (!onboardingVisible || !currentTourStep) return;
     let cancelled = false;
     const measure = () => {
       if (cancelled) return;
@@ -228,26 +155,12 @@ export function OnboardingTutorialModal() {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [candidateLabels, currentTourStep, height, onboardingVisible, pathname, phase, width]);
+  }, [candidateLabels, currentTourStep, height, onboardingVisible, pathname, width]);
 
   const handleFinish = async () => {
-    setPhase('language');
     setTourIndex(0);
     setMeasuredRect(null);
     await completeOnboarding();
-  };
-
-  const handleSelectLanguage = async (lang: AppLanguage) => {
-    await setAppLanguage(lang);
-  };
-
-  const handleStartTour = () => {
-    if (!pathname.includes('/scroll')) {
-      router.replace('/(tabs)/scroll');
-    }
-    setTourIndex(0);
-    setMeasuredRect(null);
-    setPhase('tour');
   };
 
   const handleNextTour = () => {
@@ -259,148 +172,17 @@ export function OnboardingTutorialModal() {
   };
 
   const handlePrevTour = () => {
-    if (tourIndex <= 0) {
-      setPhase('language');
-    } else {
+    if (tourIndex > 0) {
       setTourIndex((i) => Math.max(0, i - 1));
     }
   };
 
-  if (!onboardingVisible) return null;
+  if (!onboardingVisible || !currentTourStep) return null;
 
-  // =========================================================================
-  // PHASE 1: Language Selection Only (No 2/2 summary card)
-  // =========================================================================
-  if (phase === 'language') {
-    return (
-      <Modal visible animationType="fade" transparent onRequestClose={handleFinish}>
-        <View style={styles.overlay}>
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: palette.background,
-                borderColor: palette.border,
-              },
-            ]}
-          >
-            <View style={[styles.topBar, { borderBottomColor: palette.border }]}>
-              <Text style={[styles.stepBadge, { color: palette.accent }]}>
-                {strings.appName}
-              </Text>
-              <Pressable
-                onPress={handleFinish}
-                accessibilityRole="button"
-                accessibilityLabel={strings.onboarding.skipBtn}
-                hitSlop={8}
-              >
-                <Text style={[styles.skipText, { color: palette.textSecondary }]}>
-                  {strings.onboarding.skipBtn}
-                </Text>
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-              <View style={styles.welcomeWrap}>
-                <BrandLotusMark size={58} />
-                <Text
-                  style={[
-                    styles.brandHeading,
-                    { color: palette.textPrimary, fontFamily: serifFont },
-                  ]}
-                >
-                  마음공덕 · Mindful Merit
-                </Text>
-                <Text
-                  {...KEEP_ALL_TEXT_PROPS}
-                  style={[styles.brandSub, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
-                >
-                  {strings.onboarding.welcomeSub}
-                </Text>
-
-                <View style={[styles.langSection, { borderTopColor: palette.border }]}>
-                  <Text style={[styles.langTitle, { color: palette.textPrimary }]}>
-                    {strings.onboarding.chooseLangTitle}
-                  </Text>
-                  <Text
-                    {...KEEP_ALL_TEXT_PROPS}
-                    style={[styles.langDesc, KEEP_ALL_TEXT_STYLE, { color: palette.textSecondary }]}
-                  >
-                    {strings.onboarding.chooseLangDesc}
-                  </Text>
-
-                  <View style={styles.langBtnRow}>
-                    {(
-                      [
-                        { id: 'ko', primary: '한국어', sub: 'Korean' },
-                        { id: 'en', primary: 'English', sub: '영어' },
-                      ] as { id: AppLanguage; primary: string; sub: string }[]
-                    ).map((opt) => {
-                      const active = appLanguage === opt.id;
-                      return (
-                        <Pressable
-                          key={opt.id}
-                          onPress={() => handleSelectLanguage(opt.id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={opt.primary}
-                          style={[
-                            styles.langBtn,
-                            getLiquidGlassButtonStyle(active ? 'primary' : 'secondary', palette.mode),
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: active ? '#FFFFFF' : palette.textPrimary,
-                              fontSize: 15,
-                              fontWeight: '800',
-                            }}
-                          >
-                            {opt.primary}
-                          </Text>
-                          <Text
-                            style={{
-                              color: active ? 'rgba(255,255,255,0.85)' : palette.textSecondary,
-                              fontSize: 11,
-                              fontWeight: '600',
-                              marginTop: 2,
-                            }}
-                          >
-                            {opt.sub}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.footer}>
-              <Pressable
-                onPress={handleStartTour}
-                accessibilityRole="button"
-                accessibilityLabel={strings.onboarding.startTourBtn}
-                style={[styles.navPrimaryBtn, getLiquidGlassButtonStyle('primary', palette.mode)]}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
-                  {strings.onboarding.startTourBtn}
-                </Text>
-                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    );
-  }
-
-  // =========================================================================
-  // PHASE 2: Interactive Spotlight + Arrow Coachmarks on Live Main Screen
-  // =========================================================================
-  if (!currentTourStep) return null;
-
+  const safeBottom = Math.max(insets.bottom, 0);
   const targetRect =
-    measuredRect ?? computeFallbackRect(currentTourStep.id, width, height, insets.top, insets.bottom);
+    measuredRect ??
+    computeTutorialSpotlightRect(currentTourStep.id, width, height, insets.top, safeBottom);
   const pad = 6;
   const spotLeft = Math.max(2, targetRect.x - pad);
   const spotTop = Math.max(2, targetRect.y - pad);
@@ -417,7 +199,7 @@ export function OnboardingTutorialModal() {
     outputRange: [0, 6],
   });
 
-  // Compute tooltip box placement cleanly without clipping
+  // Compute tooltip box placement cleanly without clipping above system navigation bar
   const tooltipHorizontalMargin = 14;
   const tooltipCardW =
     arrowDir === 'right'
@@ -433,26 +215,45 @@ export function OnboardingTutorialModal() {
       tooltipHorizontalMargin,
       Math.min(width - tooltipCardW - tooltipHorizontalMargin, spotCenterX - tooltipCardW / 2)
     );
-    tooltipTop = Math.min(height - 210, spotBottom + 34);
+    tooltipTop = Math.min(height - 210 - safeBottom, spotBottom + 34);
   } else if (arrowDir === 'down') {
     tooltipLeft = Math.max(
       tooltipHorizontalMargin,
       Math.min(width - tooltipCardW - tooltipHorizontalMargin, spotCenterX - tooltipCardW / 2)
     );
-    tooltipBottom = Math.max(88, height - spotTop + 34);
+    tooltipBottom = Math.max(88 + safeBottom, height - spotTop + 34);
   } else {
     // 'right' — place tooltip cleanly to the left of the right-side action rail
     tooltipLeft = Math.max(tooltipHorizontalMargin, spotLeft - 36 - tooltipCardW);
     const estTooltipH = 152;
     tooltipTop = Math.max(
       Math.max(insets.top, 6) + 56,
-      Math.min(height - 86 - estTooltipH, spotCenterY - estTooltipH / 2)
+      Math.min(height - 86 - safeBottom - estTooltipH, spotCenterY - estTooltipH / 2)
     );
   }
 
   return (
-    <Modal visible animationType="fade" transparent onRequestClose={handleFinish}>
-      <View style={styles.tourRoot}>
+    <Modal
+      visible
+      animationType="fade"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={handleFinish}
+    >
+      <View
+        style={styles.tourRoot}
+        onLayout={(e) => {
+          const { width: w, height: h } = e.nativeEvent.layout;
+          if (w > 100 && h > 200) {
+            setStageSize((prev) =>
+              prev && Math.abs(prev.width - w) < 1 && Math.abs(prev.height - h) < 1
+                ? prev
+                : { width: w, height: h }
+            );
+          }
+        }}
+      >
         {/* 4-Panel Spotlight Cutout Scrim (tapping dimmed area advances) */}
         <Pressable
           onPress={handleNextTour}
@@ -535,7 +336,7 @@ export function OnboardingTutorialModal() {
               styles.arrowBadge,
               {
                 left: spotLeft - 32,
-                top: Math.max(16, Math.min(height - 46, spotCenterY - 15)),
+                top: Math.max(16, Math.min(height - 46 - safeBottom, spotCenterY - 15)),
                 transform: [{ translateX: Animated.multiply(arrowShift, -1) }],
               },
             ]}
@@ -595,16 +396,18 @@ export function OnboardingTutorialModal() {
           </Text>
 
           <View style={styles.tooltipFooter}>
-            <Pressable
-              onPress={handlePrevTour}
-              accessibilityRole="button"
-              accessibilityLabel={strings.onboarding.prevBtn}
-              style={[styles.tooltipPrevBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
-            >
-              <Text style={{ color: palette.textPrimary, fontSize: 12.5, fontWeight: '700' }}>
-                {strings.onboarding.prevBtn}
-              </Text>
-            </Pressable>
+            {tourIndex > 0 && (
+              <Pressable
+                onPress={handlePrevTour}
+                accessibilityRole="button"
+                accessibilityLabel={strings.onboarding.prevBtn}
+                style={[styles.tooltipPrevBtn, getLiquidGlassButtonStyle('secondary', palette.mode)]}
+              >
+                <Text style={{ color: palette.textPrimary, fontSize: 12.5, fontWeight: '700' }}>
+                  {strings.onboarding.prevBtn}
+                </Text>
+              </Pressable>
+            )}
 
             <Pressable
               onPress={handleNextTour}
@@ -625,105 +428,6 @@ export function OnboardingTutorialModal() {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(12, 18, 14, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 24,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '86%',
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  stepBadge: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  skipText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  body: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-  },
-  welcomeWrap: {
-    alignItems: 'center',
-  },
-  brandHeading: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 12,
-    textAlign: 'center',
-  },
-  brandSub: {
-    fontSize: 13,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  langSection: {
-    width: '100%',
-    marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-  },
-  langTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  langDesc: {
-    fontSize: 12,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  langBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    width: '100%',
-    marginTop: 14,
-  },
-  langBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    borderRadius: LIQUID_RADIUS,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  navPrimaryBtn: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: LIQUID_RADIUS,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  // Interactive Coachmark Spotlight Overlay
   tourRoot: {
     flex: 1,
     position: 'relative',
@@ -815,16 +519,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   tooltipPrevBtn: {
-    minWidth: 60,
-    minHeight: 34,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
+    minHeight: 36,
     borderRadius: LIQUID_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tooltipNextBtn: {
     flex: 1,
-    minHeight: 34,
+    minHeight: 36,
     paddingHorizontal: 12,
     borderRadius: LIQUID_RADIUS,
     flexDirection: 'row',

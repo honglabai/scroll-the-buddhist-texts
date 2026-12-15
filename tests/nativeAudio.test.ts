@@ -89,7 +89,11 @@ import type { RightsManifestEntry } from '../src/domain/types';
 import { bgmController } from '../src/services/bgmService';
 import { __resetNativeAudioModeForTest } from '../src/services/nativeAudioMode';
 import {
+  __resetNativeTtsPlayerForTest,
   __resetTtsManifestForTest,
+  __setBluetoothTailDrainMsForTest,
+  computeNativeStudioRate,
+  getToneProfile,
   pickCalmMaleVoice,
   resolveTtsBaseUrl,
   speakSegment,
@@ -125,10 +129,13 @@ describe('Android native audio playback (BGM + Studio Narration + TTS fallback)'
     __resetNativeAudioModeForTest();
     bgmController.__resetNativeForTest();
     __resetTtsManifestForTest();
+    __resetNativeTtsPlayerForTest();
+    __setBluetoothTailDrainMsForTest(0);
   });
 
   afterEach(async () => {
     await stopSpeaking();
+    __resetNativeTtsPlayerForTest();
     bgmController.__resetNativeForTest();
   });
 
@@ -202,6 +209,51 @@ describe('Android native audio playback (BGM + Studio Narration + TTS fallback)'
 
     ttsPlayer.__emit({ didJustFinish: true, playing: false });
     expect(onDone).toHaveBeenCalledTimes(1);
+    // Must NOT pause or remove the persistent player on natural completion (prevents Bluetooth A2DP tail clip)
+    expect(ttsPlayer.pause).not.toHaveBeenCalled();
+    expect(ttsPlayer.remove).not.toHaveBeenCalled();
+  });
+
+  test('reuses a single persistent ExoPlayer across consecutive meditation verses and snaps default rate to 1.0', async () => {
+    expect(computeNativeStudioRate(0.85, getToneProfile('deep-monk'))).toBe(1.0);
+    expect(computeNativeStudioRate(1.1, getToneProfile('deep-monk'))).toBeGreaterThan(1.1);
+
+    __resetTtsManifestForTest(['bd-01.mp3', 'bd-02.mp3'], 'ko');
+    const p1 = speakSegment({
+      segmentId: 'bd-01',
+      text: '첫 번째 말씀',
+      lang: 'ko',
+      appLanguage: 'ko',
+      rate: 0.85,
+      tone: 'deep-monk',
+      preferStudioAudio: true,
+      rights: ALLOW_RIGHTS,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(createdPlayers).toHaveLength(1);
+    const sharedPlayer = createdPlayers[0];
+    expect(sharedPlayer.playbackRate).toBe(1.0);
+    sharedPlayer.__emit({ isLoaded: true, playing: true });
+    expect((await p1).started).toBe(true);
+
+    // Second verse reuses the exact same player via replace() instead of creating a new AudioTrack
+    const p2 = speakSegment({
+      segmentId: 'bd-02',
+      text: '두 번째 말씀',
+      lang: 'ko',
+      appLanguage: 'ko',
+      rate: 0.85,
+      tone: 'deep-monk',
+      preferStudioAudio: true,
+      rights: ALLOW_RIGHTS,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(createdPlayers).toHaveLength(1);
+    expect(sharedPlayer.replace).toHaveBeenCalledWith({
+      uri: 'https://scroll-the-buddhist-texts.vercel.app/audio/tts/bd-02.mp3',
+    });
+    sharedPlayer.__emit({ isLoaded: true, playing: true });
+    expect((await p2).started).toBe(true);
   });
 
   test('speakSegment falls back cleanly to local Android expo-speech if studio stream errors', async () => {

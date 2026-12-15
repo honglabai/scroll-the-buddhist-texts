@@ -102,6 +102,15 @@ interface TtsManifestShape {
 
 const DEFAULT_NATIVE_TTS_BASE_URL = 'https://scroll-the-buddhist-texts.vercel.app/audio/tts';
 
+// Bluetooth A2DP hardware buffers typically hold 250-450ms of audio in flight when ExoPlayer
+// signals STATE_ENDED. Waiting briefly without tearing down the AudioTrack lets the final
+// syllable drain cleanly over Bluetooth without muting or stuttering.
+let bluetoothTailDrainMs = 450;
+
+export function __setBluetoothTailDrainMsForTest(ms: number): void {
+  bluetoothTailDrainMs = Math.max(0, ms);
+}
+
 export function resolveTtsBaseUrl(): string {
   const envUrl =
     typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_TTS_BASE_URL
@@ -113,6 +122,7 @@ export function resolveTtsBaseUrl(): string {
 
 const manifestFilesCacheByLang = new Map<'ko' | 'en', Set<string>>();
 const manifestLoadPromiseByLang = new Map<'ko' | 'en', Promise<Set<string>>>();
+const inflightNativeCacheDownloads = new Map<string, Promise<string | null>>();
 
 function getStudioLangBaseUrl(lang: 'ko' | 'en'): string {
   const baseUrl = resolveTtsBaseUrl();
@@ -168,6 +178,77 @@ async function loadStudioManifest(lang: 'ko' | 'en' = 'ko'): Promise<Set<string>
   return promise;
 }
 
+/**
+ * Downloads a small (~45KB) studio MP3 to the device cache before ExoPlayer plays it.
+ * Playing from local file:// eliminates HTTP EOF buffering stalls that cause last-word
+ * stutter/muting over Bluetooth A2DP during meditation.
+ */
+async function resolveLocalCachedStudioUri(
+  lang: 'ko' | 'en',
+  fileName: string,
+  remoteUrl: string
+): Promise<string> {
+  if (Platform.OS === 'web') return remoteUrl;
+
+  const cacheKey = `${lang}:${fileName}`;
+  const existingDownload = inflightNativeCacheDownloads.get(cacheKey);
+  if (existingDownload) {
+    const uri = await existingDownload;
+    return uri ?? remoteUrl;
+  }
+
+  const task = (async (): Promise<string | null> => {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const fsMod = require('expo-file-system') as {
+        Directory?: new (...uris: unknown[]) => {
+          exists: boolean;
+          create: (opts?: { intermediates?: boolean; idempotent?: boolean }) => void;
+        };
+        File?: {
+          new (...uris: unknown[]): { exists: boolean; size: number; uri: string };
+          downloadFileAsync: (
+            url: string,
+            destination: unknown,
+            options?: { idempotent?: boolean }
+          ) => Promise<{ uri: string; size?: number }>;
+        };
+        Paths?: { cache: unknown };
+      };
+      if (!fsMod?.Directory || !fsMod?.File || !fsMod?.Paths?.cache) {
+        return null;
+      }
+
+      const dir = new fsMod.Directory(fsMod.Paths.cache, 'tts-audio', lang);
+      if (!dir.exists) {
+        dir.create({ intermediates: true, idempotent: true });
+      }
+      const targetFile = new fsMod.File(dir, fileName);
+      if (targetFile.exists && targetFile.size > 1024) {
+        return targetFile.uri;
+      }
+
+      const downloadPromise = fsMod.File.downloadFileAsync(remoteUrl, targetFile, {
+        idempotent: true,
+      });
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+      const downloaded = await Promise.race([downloadPromise, timeoutPromise]);
+      if (downloaded && downloaded.uri) {
+        return downloaded.uri;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      inflightNativeCacheDownloads.delete(cacheKey);
+    }
+  })();
+
+  inflightNativeCacheDownloads.set(cacheKey, task);
+  const localUri = await task;
+  return localUri ?? remoteUrl;
+}
+
 export function __resetTtsManifestForTest(files?: string[], lang: 'ko' | 'en' = 'ko'): void {
   if (files) {
     manifestFilesCacheByLang.set(lang, new Set(files));
@@ -175,6 +256,25 @@ export function __resetTtsManifestForTest(files?: string[], lang: 'ko' | 'en' = 
     manifestFilesCacheByLang.clear();
   }
   manifestLoadPromiseByLang.clear();
+  inflightNativeCacheDownloads.clear();
+}
+
+export function __resetNativeTtsPlayerForTest(): void {
+  clearNativeTimers();
+  detachNativeListener();
+  if (persistentNativePlayer) {
+    try {
+      persistentNativePlayer.pause();
+    } catch {
+      // ignore
+    }
+    try {
+      persistentNativePlayer.remove();
+    } catch {
+      // ignore
+    }
+    persistentNativePlayer = null;
+  }
 }
 
 // Web studio audio state
@@ -184,10 +284,13 @@ let preloadedAudioEl: HTMLAudioElement | null = null;
 let preloadedSegmentId: string | null = null;
 let eqAudioCtx: AudioContext | null = null;
 
-// Native (Android / iOS) expo-audio studio playback state
-let activeNativePlayer: NativeAudioPlayerLike | null = null;
+// Native (Android / iOS) persistent expo-audio studio player state
+// Reusing a single ExoPlayer instance keeps the Bluetooth A2DP sink warm and avoids
+// AudioTrack teardown clips at the end of each verse.
+let persistentNativePlayer: NativeAudioPlayerLike | null = null;
 let activeNativeSub: { remove(): void } | null = null;
 let activeNativeLoadTimer: ReturnType<typeof setTimeout> | null = null;
+let activeNativeDrainTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Shared session state
 let activeSpeechSessionId = 0;
@@ -207,10 +310,25 @@ function clearStudioFadeTimer(): void {
   }
 }
 
-function clearNativeLoadTimer(): void {
+function clearNativeTimers(): void {
   if (activeNativeLoadTimer) {
     clearTimeout(activeNativeLoadTimer);
     activeNativeLoadTimer = null;
+  }
+  if (activeNativeDrainTimer) {
+    clearTimeout(activeNativeDrainTimer);
+    activeNativeDrainTimer = null;
+  }
+}
+
+function detachNativeListener(): void {
+  if (activeNativeSub) {
+    try {
+      activeNativeSub.remove();
+    } catch {
+      // Ignore cleanup errors
+    }
+    activeNativeSub = null;
   }
 }
 
@@ -233,35 +351,21 @@ function rampStudioVolume(audio: HTMLAudioElement, target: number, durationMs: n
   }, 15);
 }
 
-function stopNativeStudioAudio(): void {
-  clearNativeLoadTimer();
-  if (activeNativeSub) {
+function pauseNativeStudioAudio(): void {
+  clearNativeTimers();
+  detachNativeListener();
+  if (persistentNativePlayer) {
     try {
-      activeNativeSub.remove();
-    } catch {
-      // Ignore cleanup errors
-    }
-    activeNativeSub = null;
-  }
-  if (activeNativePlayer) {
-    const player = activeNativePlayer;
-    activeNativePlayer = null;
-    try {
-      player.pause();
+      persistentNativePlayer.pause();
     } catch {
       // Ignore pause errors
-    }
-    try {
-      player.remove();
-    } catch {
-      // Ignore dispose errors
     }
   }
 }
 
 function stopStudioAudio(): void {
   clearStudioFadeTimer();
-  stopNativeStudioAudio();
+  pauseNativeStudioAudio();
   if (activeAudioEl) {
     const el = activeAudioEl;
     activeAudioEl = null;
@@ -344,15 +448,23 @@ export async function preloadStudioAudio(
     return;
   }
 
-  const mod = getExpoAudioModule();
-  if (mod?.preload) {
-    preloadedSegmentId = preloadKey;
-    try {
-      await mod.preload({ uri: audioUrl });
-    } catch {
-      // Non-fatal preload failure
-    }
-  }
+  preloadedSegmentId = preloadKey;
+  // Pre-download the next meditation passage onto local cache so playback starts instantaneously
+  // with zero network buffering or Bluetooth tail stutter.
+  await resolveLocalCachedStudioUri(lang, fileName, audioUrl);
+}
+
+/**
+ * Computes effective playback rate for pre-mastered studio MP3s.
+ * Within +/-4% of 1.0x (including default 0.85 rate), snaps to exact 1.0 so Android ExoPlayer
+ * bypasses SonicAudioProcessor pitch-stretching and avoids tail-frame artifacts on Bluetooth.
+ */
+export function computeNativeStudioRate(userRate: number, profile: TtsToneProfile): number {
+  const raw = Math.min(
+    1.3,
+    Math.max(0.8, Number(((userRate / 0.85) * profile.studioRateMultiplier).toFixed(3)))
+  );
+  return Math.abs(raw - 1.0) <= 0.04 ? 1.0 : raw;
 }
 
 async function tryPlayNativeStudioAudio(params: {
@@ -385,31 +497,48 @@ async function tryPlayNativeStudioAudio(params: {
     return false;
   }
 
-  const audioUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
+  const remoteUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
   const profile = getToneProfile(params.tone);
   const sessionId = ++activeSpeechSessionId;
 
-  const audioModeOk = await ensureNativeAudioMode();
+  const [audioModeOk, playbackUri] = await Promise.all([
+    ensureNativeAudioMode(),
+    resolveLocalCachedStudioUri(studioLang, fileName, remoteUrl),
+  ]);
   if (!audioModeOk || sessionId !== activeSpeechSessionId) {
     return false;
   }
 
   try {
-    stopStudioAudio();
-    const player = mod.createAudioPlayer({ uri: audioUrl }, { updateInterval: 150 });
+    clearNativeTimers();
+    detachNativeListener();
+
+    let player = persistentNativePlayer;
+    if (!player) {
+      player = mod.createAudioPlayer(
+        { uri: playbackUri },
+        { updateInterval: 150, keepAudioSessionActive: true }
+      );
+      persistentNativePlayer = player;
+    } else {
+      try {
+        player.pause();
+      } catch {
+        // Ignore if already ended/idle
+      }
+      player.replace({ uri: playbackUri });
+    }
+
     player.loop = false;
     player.volume = 1.0;
 
-    const normalizedRate = Math.min(
-      1.3,
-      Math.max(0.8, Number(((params.rate / 0.85) * profile.studioRateMultiplier).toFixed(3)))
-    );
+    const effectiveRate = computeNativeStudioRate(params.rate, profile);
     try {
       player.shouldCorrectPitch = true;
-      player.setPlaybackRate(normalizedRate, 'high');
+      player.setPlaybackRate(effectiveRate, 'high');
     } catch {
       try {
-        player.playbackRate = normalizedRate;
+        player.playbackRate = effectiveRate;
       } catch {
         // Use default 1.0x rate if device player rejects rate changes
       }
@@ -419,7 +548,6 @@ async function tryPlayNativeStudioAudio(params: {
       bgmController.setDucked(true);
     }
 
-    activeNativePlayer = player;
     let settledStart = false;
     let finished = false;
 
@@ -427,15 +555,18 @@ async function tryPlayNativeStudioAudio(params: {
       const resolveOnce = (ok: boolean) => {
         if (settledStart) return;
         settledStart = true;
-        clearNativeLoadTimer();
+        if (activeNativeLoadTimer) {
+          clearTimeout(activeNativeLoadTimer);
+          activeNativeLoadTimer = null;
+        }
         resolveStart(ok);
       };
 
-      activeNativeSub = player.addListener('playbackStatusUpdate', (status) => {
-        if (sessionId !== activeSpeechSessionId || player !== activeNativePlayer) return;
+      activeNativeSub = player!.addListener('playbackStatusUpdate', (status) => {
+        if (sessionId !== activeSpeechSessionId || player !== persistentNativePlayer) return;
 
         if (status.error) {
-          stopNativeStudioAudio();
+          pauseNativeStudioAudio();
           bgmController.setDucked(false);
           if (!settledStart) {
             resolveOnce(false);
@@ -453,33 +584,44 @@ async function tryPlayNativeStudioAudio(params: {
         if (status.didJustFinish && !finished) {
           finished = true;
           resolveOnce(true);
-          stopNativeStudioAudio();
-          if (params.bgmDucking === true) {
-            bgmController.setDucked(false);
+          // Do NOT call player.pause() or player.remove() here: let the Bluetooth A2DP
+          // hardware buffer drain the final word cleanly without muting or clipping.
+          detachNativeListener();
+          const completeUtterance = () => {
+            activeNativeDrainTimer = null;
+            if (sessionId !== activeSpeechSessionId) return;
+            if (params.bgmDucking === true) {
+              bgmController.setDucked(false);
+            }
+            params.onDone?.();
+          };
+          if (bluetoothTailDrainMs > 0) {
+            activeNativeDrainTimer = setTimeout(completeUtterance, bluetoothTailDrainMs);
+          } else {
+            completeUtterance();
           }
-          params.onDone?.();
         }
       });
 
-      // Wait briefly for network stream load; if offline or unreachable, fall back cleanly to expo-speech
+      // Wait briefly for load; if offline/unreachable, fall back cleanly to local expo-speech
       activeNativeLoadTimer = setTimeout(() => {
         if (!settledStart) {
-          stopNativeStudioAudio();
+          pauseNativeStudioAudio();
           bgmController.setDucked(false);
           resolveOnce(false);
         }
       }, 5000);
 
-      player.play();
+      player!.play();
 
-      if (player.isLoaded) {
+      if (player!.isLoaded) {
         resolveOnce(true);
       }
     });
 
     return await startedPromise;
   } catch {
-    stopStudioAudio();
+    pauseNativeStudioAudio();
     bgmController.setDucked(false);
     return false;
   }

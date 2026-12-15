@@ -262,6 +262,7 @@ export interface VerseAlarm {
 
 export interface AppSettings {
   appLanguage: AppLanguage;
+  languageUserSelected?: boolean;
   fontScaleLevel: FontScaleLevel;
   fontStyle: 'sans' | 'serif';
   themeMode: ThemeMode;

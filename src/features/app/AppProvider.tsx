@@ -30,6 +30,7 @@ import type {
   VerseAlarm,
   Work,
 } from '../../domain/types';
+import { detectSystemLanguage } from '../../i18n/detectSystemLanguage';
 import {
   getLocalizedPlanTitle,
   getLocalizedSourceRef,
@@ -468,15 +469,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const repo = repoRef.current;
         await repo.initialize();
         const loadedSettings = await repo.getSettings();
-        const initialLang: AppLanguage = loadedSettings.appLanguage === 'en' ? 'en' : 'ko';
-        const normalizedSettings: AppSettings = { ...loadedSettings, appLanguage: initialLang };
-        setSettings(normalizedSettings);
+        const initialLang: AppLanguage = loadedSettings.languageUserSelected
+          ? loadedSettings.appLanguage === 'en'
+            ? 'en'
+            : 'ko'
+          : detectSystemLanguage();
 
         const [loadedWorks, loadedEditions, loadedRights] = await Promise.all([
           repo.getWorks(),
           repo.getAllEditions(),
           repo.getAllRightsEntries(),
         ]);
+
+        const nextSelectedEditionByWork = { ...loadedSettings.selectedEditionByWork };
+        if (!loadedSettings.languageUserSelected) {
+          for (const w of loadedWorks) {
+            const matchedEd = loadedEditions.find((e) => e.workId === w.id && e.lang === initialLang);
+            if (matchedEd) {
+              nextSelectedEditionByWork[w.id] = matchedEd.id;
+            }
+          }
+        }
+
+        const normalizedSettings: AppSettings = {
+          ...loadedSettings,
+          appLanguage: initialLang,
+          selectedEditionByWork: nextSelectedEditionByWork,
+        };
+        setSettings(normalizedSettings);
         setAllWorks(loadedWorks);
         setAllEditions(loadedEditions);
         setRightsEntries(loadedRights);
@@ -1258,6 +1278,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const nextSettings: AppSettings = {
         ...settings,
         appLanguage: nextLang,
+        languageUserSelected: true,
         selectedEditionByWork: nextSelectedMap,
       };
       setSettings(nextSettings);
