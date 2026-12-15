@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ImageBackground,
   Platform,
   Pressable,
@@ -477,7 +478,11 @@ export default function TodayScreen() {
                     <Switch
                       value={alarm.enabled}
                       onValueChange={(v) => {
-                        void toggleVerseAlarm(alarm.id, v);
+                        void toggleVerseAlarm(alarm.id, v).then((warning) => {
+                          if (warning) {
+                            Alert.alert(strings.verseAlarm.modalTitle, warning);
+                          }
+                        });
                       }}
                     />
 

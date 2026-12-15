@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { VerseAlarm } from '../domain/types';
 import { useApp, type FeedItem } from '../features/app/AppProvider';
@@ -80,6 +80,9 @@ export function VerseAlarmModal({
       minute,
       enabled: true,
     });
+    if (saved.scheduleWarning) {
+      Alert.alert(strings.verseAlarm.modalTitle, saved.scheduleWarning);
+    }
     onSaved?.(saved);
     onClose();
   };
@@ -92,6 +95,9 @@ export function VerseAlarmModal({
       minute,
       enabled: true,
     });
+    if (saved.scheduleWarning) {
+      Alert.alert(strings.verseAlarm.modalTitle, saved.scheduleWarning);
+    }
     onSaved?.(saved);
     onClose();
     setTimeout(() => {

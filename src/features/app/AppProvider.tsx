@@ -39,6 +39,7 @@ import {
   type AppStrings,
 } from '../../i18n/strings';
 import {
+  cancelAllScheduledAppNotifications,
   cancelPlanReminder,
   cancelVerseAlarmNotification,
   findDueVerseAlarm,
@@ -66,6 +67,8 @@ export interface FeedItem {
 interface AppContextValue {
   ready: boolean;
   error: string | null;
+  storageError: string | null;
+  clearStorageError: () => void;
   palette: ThemePalette;
   settings: AppSettings;
   appLanguage: AppLanguage;
@@ -135,8 +138,8 @@ interface AppContextValue {
     hour: number;
     minute: number;
     enabled?: boolean;
-  }) => Promise<VerseAlarm>;
-  toggleVerseAlarm: (alarmId: string, enabled: boolean) => Promise<void>;
+  }) => Promise<VerseAlarm & { scheduleWarning?: string }>;
+  toggleVerseAlarm: (alarmId: string, enabled: boolean) => Promise<string | undefined>;
   deleteVerseAlarm: (alarmId: string) => Promise<void>;
   dismissActiveAlarm: () => void;
   triggerVerseAlarmPreview: (alarm: VerseAlarm) => Promise<void>;
@@ -184,6 +187,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const clearStorageError = useCallback(() => setStorageError(null), []);
   const [osReduceMotion, setOsReduceMotion] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [tutorialReplayOpen, setTutorialReplayOpen] = useState(false);
@@ -337,20 +342,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCurrentEdition(chosen);
 
       const segments = await repo.getSegmentsForWork(work.id);
+      const originalEdition = rawEditions.find((e) => e.isOriginal);
+      // Batch-fetch all segment texts and edition rights in O(1) queries instead of 3*N queries
+      const [chosenTextMap, originalTextMap, chosenRights] = await Promise.all([
+        chosen ? repo.getSegmentTextsForEdition(chosen.id) : Promise.resolve(new Map<string, SegmentText>()),
+        originalEdition
+          ? repo.getSegmentTextsForEdition(originalEdition.id)
+          : Promise.resolve(new Map<string, SegmentText>()),
+        chosen ? repo.getRightsForEdition(chosen.id) : Promise.resolve(undefined),
+      ]);
+
       const items: FeedItem[] = [];
-      for (const seg of segments) {
-        const st = chosen ? await repo.getSegmentText(seg.id, chosen.id) : undefined;
-        const orig = await repo.getOriginalTextForSegment(seg.id, work.id);
-        const rights = chosen ? await repo.getRightsForEdition(chosen.id) : undefined;
-        if (chosen) {
+      if (chosen) {
+        for (const seg of segments) {
+          const st = chosenTextMap.get(seg.id);
+          const origText = originalTextMap.get(seg.id);
           items.push({
             segment: seg,
             work,
             edition: chosen,
             segmentText: st,
-            originalText: orig?.segmentText,
-            originalEdition: orig?.edition,
-            rights,
+            originalText: origText,
+            originalEdition: origText ? originalEdition : undefined,
+            rights: chosenRights,
           });
         }
       }
@@ -386,10 +400,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const allowedWorkSet = new Set(filteredWorks.map((w) => w.id));
 
       const segs = (await repo.getSegmentsByTopic(topic)).filter((s) => allowedWorkSet.has(s.workId));
-      const items: FeedItem[] = [];
-      for (const seg of segs) {
-        const work = filteredWorks.find((w) => w.id === seg.workId);
-        if (!work) continue;
+      const workById = new Map(filteredWorks.map((w) => [w.id, w]));
+      const preferredEditionByWork = new Map<string, Edition>();
+      const originalEditionByWork = new Map<string, Edition>();
+      const neededEditionIds = new Set<string>();
+
+      for (const work of filteredWorks) {
         const eds = editionsList.filter((e) => e.workId === work.id);
         const prefId = selectedEdMap[work.id];
         const preferred =
@@ -397,17 +413,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           eds.find((e) => e.lang === targetLang) ??
           eds.find((e) => !e.isOriginal) ??
           eds[0];
+        if (preferred) {
+          preferredEditionByWork.set(work.id, preferred);
+          neededEditionIds.add(preferred.id);
+        }
+        const origEd = eds.find((e) => e.isOriginal);
+        if (origEd) {
+          originalEditionByWork.set(work.id, origEd);
+          neededEditionIds.add(origEd.id);
+        }
+      }
+
+      const textMapsByEdition = new Map<string, Map<string, SegmentText>>();
+      const rightsByEdition = new Map<string, RightsManifestEntry | undefined>();
+      await Promise.all(
+        Array.from(neededEditionIds).map(async (edId) => {
+          const [textMap, rights] = await Promise.all([
+            repo.getSegmentTextsForEdition(edId),
+            repo.getRightsForEdition(edId),
+          ]);
+          textMapsByEdition.set(edId, textMap);
+          rightsByEdition.set(edId, rights);
+        })
+      );
+
+      const items: FeedItem[] = [];
+      for (const seg of segs) {
+        const work = workById.get(seg.workId);
+        if (!work) continue;
+        const preferred = preferredEditionByWork.get(work.id);
         if (!preferred) continue;
-        const st = await repo.getSegmentText(seg.id, preferred.id);
-        const orig = await repo.getOriginalTextForSegment(seg.id, work.id);
-        const rights = await repo.getRightsForEdition(preferred.id);
+        const origEd = originalEditionByWork.get(work.id);
+        const st = textMapsByEdition.get(preferred.id)?.get(seg.id);
+        const origText = origEd ? textMapsByEdition.get(origEd.id)?.get(seg.id) : undefined;
+        const rights = rightsByEdition.get(preferred.id);
         items.push({
           segment: seg,
           work,
           edition: preferred,
           segmentText: st,
-          originalText: orig?.segmentText,
-          originalEdition: orig?.edition,
+          originalText: origText,
+          originalEdition: origText ? origEd : undefined,
           rights,
         });
       }
@@ -550,7 +596,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
+    const unsubscribeExternal = repoRef.current.subscribeExternalChange?.(() => {
+      void (async () => {
+        try {
+          const reloadedSettings = await repoRef.current.getSettings();
+          setSettings(reloadedSettings);
+          await refreshPersonalState();
+        } catch {
+          // Ignore transient sync errors from external tab
+        }
+      })();
+    });
+
     return () => {
+      unsubscribeExternal?.();
       sub.remove();
       stopSpeaking();
       if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
@@ -720,9 +779,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleBookmark = useCallback(
     async (segmentId: string, editionId: string, folder = '기본 모음') => {
       const repo = repoRef.current;
-      const result = await repo.toggleBookmark(LOCAL_PROFILE_ID, segmentId, editionId, folder);
-      setBookmarks(await repo.getBookmarks(LOCAL_PROFILE_ID));
-      return result;
+      try {
+        const result = await repo.toggleBookmark(LOCAL_PROFILE_ID, segmentId, editionId, folder);
+        setStorageError(null);
+        setBookmarks(await repo.getBookmarks(LOCAL_PROFILE_ID));
+        return result;
+      } catch (err) {
+        setStorageError(err instanceof Error ? err.message : '저장에 실패했습니다.');
+        throw err;
+      }
     },
     []
   );
@@ -730,17 +795,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const saveNote = useCallback(
     async (segmentId: string, body: string, tags: string[] = [], noteId?: string) => {
       const repo = repoRef.current;
-      const saved = await repo.saveNote(LOCAL_PROFILE_ID, segmentId, body, tags, noteId);
-      setNotes(await repo.getNotes(LOCAL_PROFILE_ID));
-      return saved;
+      try {
+        const saved = await repo.saveNote(LOCAL_PROFILE_ID, segmentId, body, tags, noteId);
+        setStorageError(null);
+        setNotes(await repo.getNotes(LOCAL_PROFILE_ID));
+        return saved;
+      } catch (err) {
+        setStorageError(err instanceof Error ? err.message : '저장에 실패했습니다.');
+        throw err;
+      }
     },
     []
   );
 
   const deleteNote = useCallback(async (noteId: string) => {
     const repo = repoRef.current;
-    await repo.deleteNote(LOCAL_PROFILE_ID, noteId);
-    setNotes(await repo.getNotes(LOCAL_PROFILE_ID));
+    try {
+      await repo.deleteNote(LOCAL_PROFILE_ID, noteId);
+      setStorageError(null);
+      setNotes(await repo.getNotes(LOCAL_PROFILE_ID));
+    } catch (err) {
+      setStorageError(err instanceof Error ? err.message : '삭제에 실패했습니다.');
+      throw err;
+    }
   }, []);
 
   const shareCurrentVerse = useCallback(
@@ -808,6 +885,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (planId: string, enabled: boolean, hour: number, minute: number) => {
       const plan = plans.find((p) => p.id === planId);
       let msg: string | undefined;
+      let effectiveEnabled = enabled;
       if (enabled) {
         const res = await scheduleDailyPlanReminder({
           planId,
@@ -816,6 +894,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           minute,
         });
         if (!res.scheduled) {
+          effectiveEnabled = false;
           msg = res.reason;
         }
       } else {
@@ -824,7 +903,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const prog = await repoRef.current.updatePlanReminder(
         LOCAL_PROFILE_ID,
         planId,
-        enabled,
+        effectiveEnabled,
         hour,
         minute
       );
@@ -875,33 +954,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hour: number;
       minute: number;
       enabled?: boolean;
-    }): Promise<VerseAlarm> => {
+    }): Promise<VerseAlarm & { scheduleWarning?: string }> => {
       const existingList = settings.verseAlarms ?? [];
       const existing = params.id
         ? existingList.find((a) => a.id === params.id)
         : existingList.find((a) => a.segmentId === params.segmentId);
-      const alarm: VerseAlarm = {
-        id: existing?.id ?? `valarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        segmentId: params.segmentId,
-        hour: ((Math.floor(params.hour) % 24) + 24) % 24,
-        minute: ((Math.floor(params.minute) % 60) + 60) % 60,
-        enabled: params.enabled ?? true,
-        // Clear lastTriggeredDate if time changed so user can test/receive it today
-        lastTriggeredDate:
-          existing && existing.hour === params.hour && existing.minute === params.minute
-            ? existing.lastTriggeredDate
-            : undefined,
-      };
+      const alarmId = existing?.id ?? `valarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const hour = ((Math.floor(params.hour) % 24) + 24) % 24;
+      const minute = ((Math.floor(params.minute) % 60) + 60) % 60;
+      const requestedEnabled = params.enabled ?? true;
 
-      const nextList = existing
-        ? existingList.map((a) => (a.id === alarm.id ? alarm : a))
-        : [alarm, ...existingList];
-
-      const nextSettings: AppSettings = { ...settings, verseAlarms: nextList };
-      setSettings(nextSettings);
-      await repoRef.current.saveSettings(nextSettings);
-
-      const resolved = await resolveFeedItemBySegmentId(alarm.segmentId);
+      const resolved = await resolveFeedItemBySegmentId(params.segmentId);
       const quoteBody = (
         resolved?.segmentText?.paraphrase ??
         resolved?.segmentText?.text ??
@@ -911,35 +974,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? getLocalizedSourceRef(resolved.segment, appLanguage)
         : strings.appName;
 
-      if (alarm.enabled) {
-        await scheduleVerseAlarmNotification({
-          alarmId: alarm.id,
-          title: `${strings.appName} · ${formatAlarmTime(alarm.hour, alarm.minute)}`,
+      let effectiveEnabled = requestedEnabled;
+      let scheduleWarning: string | undefined;
+
+      if (requestedEnabled) {
+        const scheduleRes = await scheduleVerseAlarmNotification({
+          alarmId,
+          title: `${strings.appName} · ${formatAlarmTime(hour, minute)}`,
           body: `${quoteBody} (${sourceLabel})`,
-          hour: alarm.hour,
-          minute: alarm.minute,
+          hour,
+          minute,
         });
+        if (!scheduleRes.scheduled) {
+          effectiveEnabled = false;
+          scheduleWarning = scheduleRes.reason;
+        }
       } else {
-        await cancelVerseAlarmNotification(alarm.id);
+        await cancelVerseAlarmNotification(alarmId);
       }
 
-      return alarm;
+      const alarm: VerseAlarm = {
+        id: alarmId,
+        segmentId: params.segmentId,
+        hour,
+        minute,
+        enabled: effectiveEnabled,
+        // Clear lastTriggeredDate if time changed so user can test/receive it today
+        lastTriggeredDate:
+          existing && existing.hour === hour && existing.minute === minute
+            ? existing.lastTriggeredDate
+            : undefined,
+      };
+
+      const nextList = existing
+        ? existingList.map((a) => (a.id === alarm.id ? alarm : a))
+        : [alarm, ...existingList];
+
+      const nextSettings: AppSettings = { ...settings, verseAlarms: nextList };
+      await repoRef.current.saveSettings(nextSettings);
+      setSettings(nextSettings);
+      setStorageError(null);
+
+      return scheduleWarning ? { ...alarm, scheduleWarning } : alarm;
     },
     [appLanguage, resolveFeedItemBySegmentId, settings, strings.appName, strings.verseAlarm.popupTitle]
   );
 
   const toggleVerseAlarm = useCallback(
-    async (alarmId: string, enabled: boolean) => {
+    async (alarmId: string, enabled: boolean): Promise<string | undefined> => {
       const existingList = settings.verseAlarms ?? [];
       const target = existingList.find((a) => a.id === alarmId);
-      if (!target) return;
-      const updated: VerseAlarm = { ...target, enabled };
-      const nextSettings: AppSettings = {
-        ...settings,
-        verseAlarms: existingList.map((a) => (a.id === alarmId ? updated : a)),
-      };
-      setSettings(nextSettings);
-      await repoRef.current.saveSettings(nextSettings);
+      if (!target) return undefined;
+
+      let effectiveEnabled = enabled;
+      let warning: string | undefined;
 
       if (enabled) {
         const resolved = await resolveFeedItemBySegmentId(target.segmentId);
@@ -948,16 +1036,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           resolved?.segmentText?.text ??
           strings.verseAlarm.popupTitle
         ).slice(0, 120);
-        await scheduleVerseAlarmNotification({
+        const scheduleRes = await scheduleVerseAlarmNotification({
           alarmId: target.id,
           title: `${strings.appName} · ${formatAlarmTime(target.hour, target.minute)}`,
           body: quoteBody,
           hour: target.hour,
           minute: target.minute,
         });
+        if (!scheduleRes.scheduled) {
+          effectiveEnabled = false;
+          warning = scheduleRes.reason;
+        }
       } else {
         await cancelVerseAlarmNotification(alarmId);
       }
+
+      const updated: VerseAlarm = { ...target, enabled: effectiveEnabled };
+      const nextSettings: AppSettings = {
+        ...settings,
+        verseAlarms: existingList.map((a) => (a.id === alarmId ? updated : a)),
+      };
+      await repoRef.current.saveSettings(nextSettings);
+      setSettings(nextSettings);
+      setStorageError(null);
+      return warning;
     },
     [resolveFeedItemBySegmentId, settings, strings.appName, strings.verseAlarm.popupTitle]
   );
@@ -969,8 +1071,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...settings,
         verseAlarms: existingList.filter((a) => a.id !== alarmId),
       };
-      setSettings(nextSettings);
       await repoRef.current.saveSettings(nextSettings);
+      setSettings(nextSettings);
+      setStorageError(null);
       await cancelVerseAlarmNotification(alarmId);
     },
     [settings]
@@ -1351,15 +1454,79 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (rawJson: string) => {
       const parsed = JSON.parse(rawJson) as PersonalDataBackup;
       await repoRef.current.importPersonalData(parsed);
+      setStorageError(null);
+
+      // Clear all stale OS notifications before re-syncing restored alarms & plan reminders
+      await cancelAllScheduledAppNotifications();
+
       const reloadedSettings = await repoRef.current.getSettings();
-      setSettings(reloadedSettings);
+      const restoredAlarms = reloadedSettings.verseAlarms ?? [];
+      let alarmsAdjusted = false;
+      const syncedAlarms: VerseAlarm[] = [];
+      for (const alarm of restoredAlarms) {
+        if (!alarm.enabled) {
+          syncedAlarms.push(alarm);
+          continue;
+        }
+        const resolved = await resolveFeedItemBySegmentId(alarm.segmentId);
+        const quoteBody = (
+          resolved?.segmentText?.paraphrase ??
+          resolved?.segmentText?.text ??
+          strings.verseAlarm.popupTitle
+        ).slice(0, 120);
+        const res = await scheduleVerseAlarmNotification({
+          alarmId: alarm.id,
+          title: `${strings.appName} · ${formatAlarmTime(alarm.hour, alarm.minute)}`,
+          body: quoteBody,
+          hour: alarm.hour,
+          minute: alarm.minute,
+        });
+        if (!res.scheduled) {
+          alarmsAdjusted = true;
+          syncedAlarms.push({ ...alarm, enabled: false });
+        } else {
+          syncedAlarms.push(alarm);
+        }
+      }
+      const finalSettings: AppSettings = alarmsAdjusted
+        ? { ...reloadedSettings, verseAlarms: syncedAlarms }
+        : reloadedSettings;
+      if (alarmsAdjusted) {
+        await repoRef.current.saveSettings(finalSettings);
+      }
+      setSettings(finalSettings);
+
+      const loadedPlans = await repoRef.current.getPlans();
+      for (const plan of loadedPlans) {
+        const prog = await repoRef.current.getPlanProgress(LOCAL_PROFILE_ID, plan.id);
+        if (prog?.reminderEnabled) {
+          const res = await scheduleDailyPlanReminder({
+            planId: plan.id,
+            planTitle: getLocalizedPlanTitle(plan, finalSettings.appLanguage),
+            hour: prog.reminderHour,
+            minute: prog.reminderMinute,
+          });
+          if (!res.scheduled) {
+            await repoRef.current.updatePlanReminder(
+              LOCAL_PROFILE_ID,
+              plan.id,
+              false,
+              prog.reminderHour,
+              prog.reminderMinute
+            );
+          }
+        }
+      }
+
       await refreshPersonalState();
     },
-    [refreshPersonalState]
+    [refreshPersonalState, resolveFeedItemBySegmentId, strings.appName, strings.verseAlarm.popupTitle]
   );
 
   const wipeAllPersonalData = useCallback(async () => {
     await repoRef.current.deleteAllPersonalData(LOCAL_PROFILE_ID);
+    await cancelAllScheduledAppNotifications();
+    setStorageError(null);
     setSettings(DEFAULT_SETTINGS);
     await refreshPersonalState();
   }, [refreshPersonalState]);
@@ -1371,6 +1538,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: AppContextValue = {
     ready,
     error,
+    storageError,
+    clearStorageError,
     palette,
     settings,
     appLanguage,

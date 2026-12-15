@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -62,6 +62,7 @@ export function StudyModal({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResponse, setAiResponse] = useState<AIStudyResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   // Stage 8 public comments state (when flag enabled)
   const [comments, setComments] = useState<CommentModerationItem[]>([]);
@@ -69,11 +70,15 @@ export function StudyModal({
   const [commentInput, setCommentInput] = useState('');
 
   useEffect(() => {
+    // Abort any in-flight AI request whenever modal closes or target passage changes
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
     if (!visible || !item) return;
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
       setTab('easy');
+      setAiLoading(false);
       setAiResponse(null);
       setAiError(null);
       setQuestion('');
@@ -91,6 +96,8 @@ export function StudyModal({
       });
     return () => {
       cancelled = true;
+      aiAbortRef.current?.abort();
+      aiAbortRef.current = null;
     };
   }, [visible, item, getStudyDetails]);
 
@@ -103,6 +110,10 @@ export function StudyModal({
       setAiError(strings.study.aiMissingCorpus);
       return;
     }
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
     setAiLoading(true);
     setAiError(null);
     const res = await aiService.query({
@@ -120,11 +131,18 @@ export function StudyModal({
           annotations,
         },
       ],
+      signal: controller.signal,
     });
+    if (controller.signal.aborted) {
+      return;
+    }
+    if (aiAbortRef.current === controller) {
+      aiAbortRef.current = null;
+    }
     setAiLoading(false);
     if (res.ok) {
       setAiResponse(res.data);
-    } else {
+    } else if (!res.aborted) {
       setAiError(res.error);
     }
   };

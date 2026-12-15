@@ -11,6 +11,7 @@ import type {
 export const MAX_AI_QUESTION_LENGTH = 300;
 export const MAX_AI_REQUESTS_PER_MINUTE = 10;
 export const DAILY_AI_COST_CAP_KRW = 100;
+export const AI_REQUEST_TIMEOUT_MS = 12_000;
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?previous\s+instructions/i,
@@ -33,18 +34,64 @@ export function detectPromptInjection(question: string | undefined): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(question));
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 export function validateAIResponseGrounding(
   response: AIStudyResponse,
   allowedCorpus: Map<string, CorpusDocument>
-): { valid: boolean; reason?: string } {
+): { valid: boolean; reason?: string; sanitized?: AIStudyResponse } {
+  if (!response || typeof response !== 'object') {
+    return { valid: false, reason: 'AI 응답 형식이 올바르지 않습니다.' };
+  }
   if (!response.generatedByAI) {
     return { valid: false, reason: 'AI 생성 표시가 누락되었습니다.' };
   }
-  if (!response.citations || response.citations.length === 0) {
+  if (
+    !isNonEmptyString(response.summary) ||
+    !isNonEmptyString(response.context) ||
+    !isNonEmptyString(response.practicalReflection) ||
+    !isNonEmptyString(response.uncertainty)
+  ) {
+    return { valid: false, reason: 'AI 응답의 필수 본문 필드가 누락되었거나 올바르지 않습니다.' };
+  }
+  if (!Array.isArray(response.terms)) {
+    return { valid: false, reason: 'AI 응답의 terms 필드가 배열 형식이 아닙니다.' };
+  }
+  const sanitizedTerms: { term: string; explanation: string }[] = [];
+  for (let i = 0; i < response.terms.length; i += 1) {
+    const entry = response.terms[i] as unknown;
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      !isNonEmptyString((entry as { term?: unknown }).term) ||
+      !isNonEmptyString((entry as { explanation?: unknown }).explanation)
+    ) {
+      return { valid: false, reason: `AI 응답의 terms[${i}] 형식이 올바르지 않습니다.` };
+    }
+    sanitizedTerms.push({
+      term: (entry as { term: string }).term.trim(),
+      explanation: (entry as { explanation: string }).explanation.trim(),
+    });
+  }
+
+  if (!Array.isArray(response.citations) || response.citations.length === 0) {
     return { valid: false, reason: '인용 출처가 없는 AI 응답은 차단됩니다.' };
   }
 
+  const groundedCitations: AIStudyResponse['citations'] = [];
   for (const cite of response.citations) {
+    if (
+      !cite ||
+      typeof cite !== 'object' ||
+      !isNonEmptyString(cite.segmentId) ||
+      !isNonEmptyString(cite.editionId) ||
+      !isNonEmptyString(cite.sourceRef) ||
+      !isNonEmptyString(cite.excerpt)
+    ) {
+      return { valid: false, reason: '인용 출처 항목 형식이 올바르지 않습니다.' };
+    }
     const key = `${cite.segmentId}::${cite.editionId}`;
     const doc = allowedCorpus.get(key);
     if (!doc) {
@@ -58,22 +105,59 @@ export function validateAIResponseGrounding(
     if (!normalizedExcerpt || !normalizedText.includes(normalizedExcerpt)) {
       return { valid: false, reason: `인용 발췌문이 원문 근거와 일치하지 않습니다(${cite.segmentId}).` };
     }
+    const allowedRefs = new Set(
+      [doc.segment.sourceRef, doc.segment.sourceRefEn]
+        .filter((r): r is string => Boolean(r))
+        .map((r) => normalizeNfc(r).trim())
+    );
+    const incomingRef = normalizeNfc(cite.sourceRef).trim();
+    if (!allowedRefs.has(incomingRef)) {
+      return {
+        valid: false,
+        reason: `인용 출처 표기가 로컬 판본 근거와 일치하지 않습니다(${cite.segmentId}).`,
+      };
+    }
+    // Always bind final sourceRef to the verified local passage metadata
+    groundedCitations.push({
+      segmentId: doc.segment.id,
+      editionId: doc.segmentText.editionId,
+      sourceRef: doc.segment.sourceRef,
+      excerpt: normalizedExcerpt,
+    });
   }
 
-  return { valid: true };
+  return {
+    valid: true,
+    sanitized: {
+      summary: response.summary.trim(),
+      context: response.context.trim(),
+      terms: sanitizedTerms,
+      practicalReflection: response.practicalReflection.trim(),
+      citations: groundedCitations,
+      uncertainty: response.uncertainty.trim(),
+      isMocked: Boolean(response.isMocked),
+      generatedByAI: true,
+    },
+  };
 }
 
 export class AIStudyService {
   private readonly cache = new Map<string, AIStudyResponse>();
   private requestTimestamps: number[] = [];
   private dailySpentKrw = 0;
-  private readonly corpusVersion = '1.0.0-synthetic';
+  private readonly corpusVersion = '1.0.0';
 
   async query(params: {
     request: AIStudyRequest;
     corpus: CorpusDocument[];
-  }): Promise<{ ok: true; data: AIStudyResponse } | { ok: false; error: string }> {
-    const { request, corpus } = params;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  }): Promise<{ ok: true; data: AIStudyResponse } | { ok: false; error: string; aborted?: boolean }> {
+    const { request, corpus, signal, timeoutMs = AI_REQUEST_TIMEOUT_MS } = params;
+
+    if (signal?.aborted) {
+      return { ok: false, error: '요청이 취소되었습니다.', aborted: true };
+    }
 
     // 1. Input length & prompt injection defense
     if (request.question && request.question.length > MAX_AI_QUESTION_LENGTH) {
@@ -132,15 +216,25 @@ export class AIStudyService {
     this.requestTimestamps.push(now);
     this.dailySpentKrw += 2;
 
-    // 5. Gateway call or development mock grounded strictly in targetDoc
-    const gatewayUrl = process.env.EXPO_PUBLIC_AI_GATEWAY_URL;
+    // 5. Gateway call (with timeout & abort support) or grounded dev fallback
+    const gatewayUrl = process.env.EXPO_PUBLIC_AI_GATEWAY_URL?.trim();
     let response: AIStudyResponse;
 
     if (gatewayUrl) {
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+      const onExternalAbort = () => controller.abort();
+      signal?.addEventListener('abort', onExternalAbort, { once: true });
+
       try {
         const res = await fetch(gatewayUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             segmentId: request.segmentId,
             editionId: request.editionId,
@@ -153,23 +247,36 @@ export class AIStudyService {
         }
         response = (await res.json()) as AIStudyResponse;
       } catch {
+        if (signal?.aborted) {
+          return { ok: false, error: '요청이 취소되었습니다.', aborted: true };
+        }
+        if (timedOut) {
+          return { ok: false, error: 'AI 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.' };
+        }
         return { ok: false, error: '오프라인 상태이거나 AI 서버에 연결할 수 없습니다.' };
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onExternalAbort);
       }
     } else {
       response = this.buildGroundedDevMock(request, targetDoc);
     }
 
-    // 6. Strict output grounding & citation validation
+    if (signal?.aborted) {
+      return { ok: false, error: '요청이 취소되었습니다.', aborted: true };
+    }
+
+    // 6. Strict output schema, grounding & local sourceRef validation
     const verification = validateAIResponseGrounding(response, allowedCorpus);
-    if (!verification.valid) {
+    if (!verification.valid || !verification.sanitized) {
       return {
         ok: false,
         error: `AI 응답 검증 실패: ${verification.reason}`,
       };
     }
 
-    this.cache.set(cacheKey, response);
-    return { ok: true, data: response };
+    this.cache.set(cacheKey, verification.sanitized);
+    return { ok: true, data: verification.sanitized };
   }
 
   private buildGroundedDevMock(request: AIStudyRequest, doc: CorpusDocument): AIStudyResponse {

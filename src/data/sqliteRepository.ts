@@ -26,22 +26,36 @@ import type {
   SegmentText,
   Work,
 } from '../domain/types';
+import { sanitizeAppSettings, validatePersonalDataBackup } from './backupValidation';
 import { DEFAULT_SETTINGS } from './inMemoryRepository';
 import { OPEN_CONTENT_PACK } from './openContentPack';
 import type { AppRepository, PersonalDataBackup, SearchResultItem } from './repository';
+
+const MIGRATED_PACK_VERSION_KEY = 'migrated_content_pack_version';
 
 /**
  * Native SQLite Repository:
  * - Public scripture DB (`scripture_public.db`) and Private user DB (`personal_private.db`) are physically separated.
  * - Transactional migrations preserve user data across app and content updates.
+ * - All write operations are serialized through a promise queue so concurrent transactions never interleave.
  */
 export class SqliteRepository implements AppRepository {
   private publicDb: SQLite.SQLiteDatabase | null = null;
   private privateDb: SQLite.SQLiteDatabase | null = null;
   private readonly allowSyntheticInDev: boolean;
+  private writeQueue: Promise<unknown> = Promise.resolve();
 
   constructor(options: { allowSyntheticInDev?: boolean } = { allowSyntheticInDev: true }) {
     this.allowSyntheticInDev = options.allowSyntheticInDev ?? true;
+  }
+
+  private runWriteSerialized<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.writeQueue.then(fn, fn);
+    this.writeQueue = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
   }
 
   async initialize(pack: ContentPack = OPEN_CONTENT_PACK): Promise<void> {
@@ -56,6 +70,19 @@ export class SqliteRepository implements AppRepository {
     );
     if (existingVer?.value !== pack.manifest.version) {
       await this.upgradeContentPack(pack);
+      return;
+    }
+
+    // Crash-recovery guard: if the previous run updated publicDb but crashed before finishing
+    // reading_progress remapping in privateDb, complete the remapping now.
+    const migratedVer = await this.privateDb.getFirstAsync<{ value_json: string }>(
+      'SELECT value_json FROM settings WHERE key = ?',
+      MIGRATED_PACK_VERSION_KEY
+    );
+    if (migratedVer?.value_json !== pack.manifest.version) {
+      await this.runWriteSerialized(async () => {
+        await this.remapReadingProgressForPackInternal(pack.manifest.version);
+      });
     }
   }
 
@@ -280,218 +307,36 @@ export class SqliteRepository implements AppRepository {
     return { pub: this.publicDb, priv: this.privateDb };
   }
 
-  async upgradeContentPack(pack: ContentPack): Promise<{ migratedProgressCount: number }> {
+  private async remapReadingProgressForPackInternal(packVersion: string): Promise<number> {
     const { pub, priv } = this.ensureDbs();
-    const approvedEditionIds = new Set(
-      pack.manifest.entries
-        .filter((e) => isRightsApprovedForDistribution(e, { allowSyntheticInDev: this.allowSyntheticInDev }))
-        .map((e) => e.editionId)
-    );
-
-    await pub.withTransactionAsync(async () => {
-      await pub.execAsync(`
-        DELETE FROM works;
-        DELETE FROM licenses;
-        DELETE FROM editions;
-        DELETE FROM sections;
-        DELETE FROM segments;
-        DELETE FROM segment_texts;
-        DELETE FROM segment_alignment;
-        DELETE FROM annotations;
-        DELETE FROM related_links;
-        DELETE FROM plans;
-        DELETE FROM plan_items;
-      `);
-
-      for (const w of pack.works) {
-        await pub.runAsync(
-          'INSERT INTO works (id, title, title_en, subtitle, subtitle_en, tradition, type, total_segments, description, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          w.id,
-          normalizeNfc(w.title),
-          w.titleEn ? normalizeNfc(w.titleEn) : null,
-          w.subtitle ?? null,
-          w.subtitleEn ?? null,
-          w.tradition,
-          w.type,
-          w.totalSegments,
-          w.description ?? null,
-          w.descriptionEn ?? null
-        );
-      }
-
-      for (const entry of pack.manifest.entries) {
-        await pub.runAsync(
-          `INSERT INTO licenses (
-            edition_id, work_id, translator, source_url, source_revision, license,
-            permission_evidence, allow_redistribution, allow_commercial, allow_adaptation,
-            allow_share, allow_tts, allow_ai_processing, reviewed_at, reviewer, status, is_synthetic
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          entry.editionId,
-          entry.workId,
-          entry.translator,
-          entry.sourceUrl,
-          entry.sourceRevision,
-          entry.license,
-          entry.permissionEvidence,
-          entry.allowRedistribution ? 1 : 0,
-          entry.allowCommercial ? 1 : 0,
-          entry.allowAdaptation ? 1 : 0,
-          entry.allowShare ? 1 : 0,
-          entry.allowTTS ? 1 : 0,
-          entry.allowAIProcessing ? 1 : 0,
-          entry.reviewedAt,
-          entry.reviewer,
-          entry.status,
-          entry.isSyntheticTestFixture ? 1 : 0
-        );
-      }
-
-      for (const ed of pack.editions) {
-        if (!approvedEditionIds.has(ed.id)) continue;
-        await pub.runAsync(
-          'INSERT INTO editions (id, work_id, lang, label, label_en, translator, translator_en, license_id, source_revision, is_original) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          ed.id,
-          ed.workId,
-          ed.lang,
-          ed.label,
-          ed.labelEn ?? null,
-          ed.translator,
-          ed.translatorEn ?? null,
-          ed.licenseId,
-          ed.sourceRevision,
-          ed.isOriginal ? 1 : 0
-        );
-      }
-
-      for (const sec of pack.sections) {
-        await pub.runAsync(
-          'INSERT INTO sections (id, work_id, parent_id, ordinal, title, title_en, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          sec.id,
-          sec.workId,
-          sec.parentId,
-          sec.ordinal,
-          normalizeNfc(sec.title),
-          sec.titleEn ? normalizeNfc(sec.titleEn) : null,
-          sec.sourceRef
-        );
-      }
-
-      for (const seg of pack.segments) {
-        await pub.runAsync(
-          'INSERT INTO segments (id, work_id, section_id, ordinal, source_ref, source_ref_en, topics_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          seg.id,
-          seg.workId,
-          seg.sectionId,
-          seg.ordinal,
-          normalizeNfc(seg.sourceRef),
-          seg.sourceRefEn ? normalizeNfc(seg.sourceRefEn) : null,
-          JSON.stringify(seg.topics)
-        );
-      }
-
-      for (const st of pack.segmentTexts) {
-        if (!approvedEditionIds.has(st.editionId)) continue;
-        await pub.runAsync(
-          'INSERT INTO segment_texts (segment_id, edition_id, text, paraphrase, review_status) VALUES (?, ?, ?, ?, ?)',
-          st.segmentId,
-          st.editionId,
-          normalizeNfc(st.text),
-          st.paraphrase ? normalizeNfc(st.paraphrase) : null,
-          st.reviewStatus
-        );
-      }
-
-      for (const al of pack.alignments) {
-        await pub.runAsync(
-          'INSERT INTO segment_alignment (from_id, to_id, relationship) VALUES (?, ?, ?)',
-          al.fromId,
-          al.toId,
-          al.relationship
-        );
-      }
-
-      for (const ann of pack.annotations) {
-        await pub.runAsync(
-          'INSERT INTO annotations (id, segment_id, edition_id, kind, title, title_en, body, body_en, source, source_en, uncertainty_note, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          ann.id,
-          ann.segmentId,
-          ann.editionId,
-          ann.kind,
-          ann.title ?? null,
-          ann.titleEn ?? null,
-          normalizeNfc(ann.body),
-          ann.bodyEn ? normalizeNfc(ann.bodyEn) : null,
-          ann.source,
-          ann.sourceEn ?? null,
-          ann.uncertaintyNote ?? null,
-          ann.reviewStatus
-        );
-      }
-
-      for (const link of pack.relatedLinks) {
-        await pub.runAsync(
-          'INSERT INTO related_links (id, from_id, to_id, type, target_title, target_title_en, target_ref, target_ref_en, evidence, evidence_en, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          link.id,
-          link.fromId,
-          link.toId,
-          link.type,
-          link.targetTitle,
-          link.targetTitleEn ?? null,
-          link.targetRef,
-          link.targetRefEn ?? null,
-          link.evidence,
-          link.evidenceEn ?? null,
-          link.reviewStatus
-        );
-      }
-
-      for (const plan of pack.plans) {
-        await pub.runAsync(
-          'INSERT INTO plans (id, title, title_en, duration_days, daily_target, work_id, description, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          plan.id,
-          plan.title,
-          plan.titleEn ?? null,
-          plan.durationDays,
-          plan.dailyTarget,
-          plan.workId,
-          plan.description,
-          plan.descriptionEn ?? null
-        );
-      }
-
-      for (const item of pack.planItems) {
-        await pub.runAsync(
-          'INSERT INTO plan_items (id, plan_id, day_number, segment_ids_json) VALUES (?, ?, ?, ?)',
-          item.id,
-          item.planId,
-          item.dayNumber,
-          JSON.stringify(item.segmentIds)
-        );
-      }
-
-      await pub.runAsync(
-        `INSERT INTO pack_meta (key, value) VALUES ('content_pack_version', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-        pack.manifest.version
-      );
-    });
-
-    // Preserve and remap reading_progress via segment_alignment if needed
     let migratedProgressCount = 0;
-    const progRows = await priv.getAllAsync<{ profile_id: string; work_id: string; mode: string; segment_id: string }>(
-      'SELECT profile_id, work_id, mode, segment_id FROM reading_progress'
-    );
-    for (const row of progRows) {
-      const exists = await pub.getFirstAsync<{ id: string }>('SELECT id FROM segments WHERE id = ?', row.segment_id);
-      if (!exists) {
-        const mapped = await pub.getFirstAsync<{ to_id: string }>(
-          'SELECT to_id FROM segment_alignment WHERE from_id = ?',
-          row.segment_id
-        );
-        if (mapped) {
+
+    // Preload valid segment IDs and alignment map from publicDb before starting privateDb transaction
+    const [validRows, alignRows] = await Promise.all([
+      pub.getAllAsync<{ id: string }>('SELECT id FROM segments'),
+      pub.getAllAsync<{ from_id: string; to_id: string }>('SELECT from_id, to_id FROM segment_alignment'),
+    ]);
+    const validSegmentIds = new Set(validRows.map((r) => r.id));
+    const alignmentMap = new Map<string, string>();
+    for (const al of alignRows) {
+      alignmentMap.set(al.from_id, al.to_id);
+    }
+
+    await priv.withTransactionAsync(async () => {
+      const progRows = await priv.getAllAsync<{
+        profile_id: string;
+        work_id: string;
+        mode: string;
+        segment_id: string;
+      }>('SELECT profile_id, work_id, mode, segment_id FROM reading_progress');
+
+      for (const row of progRows) {
+        if (validSegmentIds.has(row.segment_id)) continue;
+        const mappedTo = alignmentMap.get(row.segment_id);
+        if (mappedTo && validSegmentIds.has(mappedTo)) {
           await priv.runAsync(
             'UPDATE reading_progress SET segment_id = ? WHERE profile_id = ? AND work_id = ? AND mode = ?',
-            mapped.to_id,
+            mappedTo,
             row.profile_id,
             row.work_id,
             row.mode
@@ -499,9 +344,219 @@ export class SqliteRepository implements AppRepository {
           migratedProgressCount += 1;
         }
       }
-    }
 
-    return { migratedProgressCount };
+      await priv.runAsync(
+        `INSERT INTO settings (key, value_json) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+        MIGRATED_PACK_VERSION_KEY,
+        packVersion
+      );
+    });
+
+    return migratedProgressCount;
+  }
+
+  async upgradeContentPack(pack: ContentPack): Promise<{ migratedProgressCount: number }> {
+    return this.runWriteSerialized(async () => {
+      const { pub } = this.ensureDbs();
+      const approvedEditionIds = new Set(
+        pack.manifest.entries
+          .filter((e) => isRightsApprovedForDistribution(e, { allowSyntheticInDev: this.allowSyntheticInDev }))
+          .map((e) => e.editionId)
+      );
+
+      await pub.withTransactionAsync(async () => {
+        await pub.execAsync(`
+          DELETE FROM works;
+          DELETE FROM licenses;
+          DELETE FROM editions;
+          DELETE FROM sections;
+          DELETE FROM segments;
+          DELETE FROM segment_texts;
+          DELETE FROM segment_alignment;
+          DELETE FROM annotations;
+          DELETE FROM related_links;
+          DELETE FROM plans;
+          DELETE FROM plan_items;
+        `);
+
+        for (const w of pack.works) {
+          await pub.runAsync(
+            'INSERT INTO works (id, title, title_en, subtitle, subtitle_en, tradition, type, total_segments, description, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            w.id,
+            normalizeNfc(w.title),
+            w.titleEn ? normalizeNfc(w.titleEn) : null,
+            w.subtitle ?? null,
+            w.subtitleEn ?? null,
+            w.tradition,
+            w.type,
+            w.totalSegments,
+            w.description ?? null,
+            w.descriptionEn ?? null
+          );
+        }
+
+        for (const entry of pack.manifest.entries) {
+          await pub.runAsync(
+            `INSERT INTO licenses (
+              edition_id, work_id, translator, source_url, source_revision, license,
+              permission_evidence, allow_redistribution, allow_commercial, allow_adaptation,
+              allow_share, allow_tts, allow_ai_processing, reviewed_at, reviewer, status, is_synthetic
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            entry.editionId,
+            entry.workId,
+            entry.translator,
+            entry.sourceUrl,
+            entry.sourceRevision,
+            entry.license,
+            entry.permissionEvidence,
+            entry.allowRedistribution ? 1 : 0,
+            entry.allowCommercial ? 1 : 0,
+            entry.allowAdaptation ? 1 : 0,
+            entry.allowShare ? 1 : 0,
+            entry.allowTTS ? 1 : 0,
+            entry.allowAIProcessing ? 1 : 0,
+            entry.reviewedAt,
+            entry.reviewer,
+            entry.status,
+            entry.isSyntheticTestFixture ? 1 : 0
+          );
+        }
+
+        for (const ed of pack.editions) {
+          if (!approvedEditionIds.has(ed.id)) continue;
+          await pub.runAsync(
+            'INSERT INTO editions (id, work_id, lang, label, label_en, translator, translator_en, license_id, source_revision, is_original) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ed.id,
+            ed.workId,
+            ed.lang,
+            ed.label,
+            ed.labelEn ?? null,
+            ed.translator,
+            ed.translatorEn ?? null,
+            ed.licenseId,
+            ed.sourceRevision,
+            ed.isOriginal ? 1 : 0
+          );
+        }
+
+        for (const sec of pack.sections) {
+          await pub.runAsync(
+            'INSERT INTO sections (id, work_id, parent_id, ordinal, title, title_en, source_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            sec.id,
+            sec.workId,
+            sec.parentId,
+            sec.ordinal,
+            normalizeNfc(sec.title),
+            sec.titleEn ? normalizeNfc(sec.titleEn) : null,
+            sec.sourceRef
+          );
+        }
+
+        for (const seg of pack.segments) {
+          await pub.runAsync(
+            'INSERT INTO segments (id, work_id, section_id, ordinal, source_ref, source_ref_en, topics_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            seg.id,
+            seg.workId,
+            seg.sectionId,
+            seg.ordinal,
+            normalizeNfc(seg.sourceRef),
+            seg.sourceRefEn ? normalizeNfc(seg.sourceRefEn) : null,
+            JSON.stringify(seg.topics)
+          );
+        }
+
+        for (const st of pack.segmentTexts) {
+          if (!approvedEditionIds.has(st.editionId)) continue;
+          await pub.runAsync(
+            'INSERT INTO segment_texts (segment_id, edition_id, text, paraphrase, review_status) VALUES (?, ?, ?, ?, ?)',
+            st.segmentId,
+            st.editionId,
+            normalizeNfc(st.text),
+            st.paraphrase ? normalizeNfc(st.paraphrase) : null,
+            st.reviewStatus
+          );
+        }
+
+        for (const al of pack.alignments) {
+          await pub.runAsync(
+            'INSERT INTO segment_alignment (from_id, to_id, relationship) VALUES (?, ?, ?)',
+            al.fromId,
+            al.toId,
+            al.relationship
+          );
+        }
+
+        for (const ann of pack.annotations) {
+          await pub.runAsync(
+            'INSERT INTO annotations (id, segment_id, edition_id, kind, title, title_en, body, body_en, source, source_en, uncertainty_note, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ann.id,
+            ann.segmentId,
+            ann.editionId,
+            ann.kind,
+            ann.title ?? null,
+            ann.titleEn ?? null,
+            normalizeNfc(ann.body),
+            ann.bodyEn ? normalizeNfc(ann.bodyEn) : null,
+            ann.source,
+            ann.sourceEn ?? null,
+            ann.uncertaintyNote ?? null,
+            ann.reviewStatus
+          );
+        }
+
+        for (const link of pack.relatedLinks) {
+          await pub.runAsync(
+            'INSERT INTO related_links (id, from_id, to_id, type, target_title, target_title_en, target_ref, target_ref_en, evidence, evidence_en, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            link.id,
+            link.fromId,
+            link.toId,
+            link.type,
+            link.targetTitle,
+            link.targetTitleEn ?? null,
+            link.targetRef,
+            link.targetRefEn ?? null,
+            link.evidence,
+            link.evidenceEn ?? null,
+            link.reviewStatus
+          );
+        }
+
+        for (const plan of pack.plans) {
+          await pub.runAsync(
+            'INSERT INTO plans (id, title, title_en, duration_days, daily_target, work_id, description, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            plan.id,
+            plan.title,
+            plan.titleEn ?? null,
+            plan.durationDays,
+            plan.dailyTarget,
+            plan.workId,
+            plan.description,
+            plan.descriptionEn ?? null
+          );
+        }
+
+        for (const item of pack.planItems) {
+          await pub.runAsync(
+            'INSERT INTO plan_items (id, plan_id, day_number, segment_ids_json) VALUES (?, ?, ?, ?)',
+            item.id,
+            item.planId,
+            item.dayNumber,
+            JSON.stringify(item.segmentIds)
+          );
+        }
+
+        await pub.runAsync(
+          `INSERT INTO pack_meta (key, value) VALUES ('content_pack_version', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          pack.manifest.version
+        );
+      });
+
+      // Preserve and remap reading_progress via segment_alignment inside a single privateDb transaction
+      const migratedProgressCount = await this.remapReadingProgressForPackInternal(pack.manifest.version);
+      return { migratedProgressCount };
+    });
   }
 
   async getWorks(): Promise<Work[]> {
@@ -627,6 +682,26 @@ export class SqliteRepository implements AppRepository {
     };
   }
 
+  async getSegmentTextsForEdition(editionId: string): Promise<Map<string, SegmentText>> {
+    const { pub } = this.ensureDbs();
+    const rows = await pub.getAllAsync<Record<string, unknown>>(
+      "SELECT * FROM segment_texts WHERE edition_id = ? AND review_status = 'approved'",
+      editionId
+    );
+    const map = new Map<string, SegmentText>();
+    for (const row of rows) {
+      const st: SegmentText = {
+        segmentId: String(row.segment_id),
+        editionId: String(row.edition_id),
+        text: String(row.text),
+        paraphrase: row.paraphrase ? String(row.paraphrase) : undefined,
+        reviewStatus: 'approved',
+      };
+      map.set(st.segmentId, st);
+    }
+    return map;
+  }
+
   async getOriginalTextForSegment(
     segmentId: string,
     workId: string
@@ -740,17 +815,23 @@ export class SqliteRepository implements AppRepository {
           : editions.find((e) => !e.isOriginal) ?? editions[0];
       if (!targetEd) continue;
 
-      const segments = await this.getSegmentsForWork(work.id);
+      // Batch-fetch segments and segment texts for this edition (2 queries instead of 1 + N)
+      const [segments, textMap] = await Promise.all([
+        this.getSegmentsForWork(work.id),
+        this.getSegmentTextsForEdition(targetEd.id),
+      ]);
+      const titleStr = langFilter === 'en' ? (work.titleEn ?? work.title) : work.title;
+      const titleMatched = normalizeSearchQuery(titleStr).includes(q);
+
       for (const seg of segments) {
-        const st = await this.getSegmentText(seg.id, targetEd.id);
+        const st = textMap.get(seg.id);
         if (!st) continue;
         const refStr = langFilter === 'en' ? (seg.sourceRefEn ?? seg.sourceRef) : seg.sourceRef;
-        const titleStr = langFilter === 'en' ? (work.titleEn ?? work.title) : work.title;
         if (normalizeSearchQuery(st.text).includes(q)) {
           results.push({ segment: seg, work, edition: targetEd, segmentText: st, matchedField: 'text' });
         } else if (normalizeSearchQuery(refStr).includes(q)) {
           results.push({ segment: seg, work, edition: targetEd, segmentText: st, matchedField: 'source_ref' });
-        } else if (normalizeSearchQuery(titleStr).includes(q)) {
+        } else if (titleMatched) {
           results.push({ segment: seg, work, edition: targetEd, segmentText: st, matchedField: 'work_title' });
         }
       }
@@ -789,21 +870,23 @@ export class SqliteRepository implements AppRepository {
     editionId: string,
     folder = '기본 모음'
   ): Promise<boolean> {
-    const { priv } = this.ensureDbs();
-    const exists = await this.isBookmarked(profileId, segmentId);
-    if (exists) {
-      await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ? AND segment_id = ?', profileId, segmentId);
-      return false;
-    }
-    await priv.runAsync(
-      'INSERT INTO bookmarks (profile_id, segment_id, edition_id, folder, created_at) VALUES (?, ?, ?, ?, ?)',
-      profileId,
-      segmentId,
-      editionId,
-      folder,
-      new Date().toISOString()
-    );
-    return true;
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      const exists = await this.isBookmarked(profileId, segmentId);
+      if (exists) {
+        await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ? AND segment_id = ?', profileId, segmentId);
+        return false;
+      }
+      await priv.runAsync(
+        'INSERT INTO bookmarks (profile_id, segment_id, edition_id, folder, created_at) VALUES (?, ?, ?, ?, ?)',
+        profileId,
+        segmentId,
+        editionId,
+        folder,
+        new Date().toISOString()
+      );
+      return true;
+    });
   }
 
   async getNotes(profileId: string, segmentId?: string): Promise<Note[]> {
@@ -836,40 +919,44 @@ export class SqliteRepository implements AppRepository {
     tags: string[] = [],
     noteId?: string
   ): Promise<Note> {
-    const { priv } = this.ensureDbs();
-    const now = new Date().toISOString();
-    const cleanBody = normalizeNfc(body.trim());
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      const now = new Date().toISOString();
+      const cleanBody = normalizeNfc(body.trim());
 
-    if (noteId) {
+      if (noteId) {
+        await priv.runAsync(
+          'UPDATE notes SET body = ?, tags_json = ?, updated_at = ? WHERE id = ? AND profile_id = ?',
+          cleanBody,
+          JSON.stringify(tags),
+          now,
+          noteId,
+          profileId
+        );
+        const updated = (await this.getNotes(profileId, segmentId)).find((n) => n.id === noteId);
+        if (updated) return updated;
+      }
+
+      const id = `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       await priv.runAsync(
-        'UPDATE notes SET body = ?, tags_json = ?, updated_at = ? WHERE id = ? AND profile_id = ?',
+        'INSERT INTO notes (id, profile_id, segment_id, body, tags_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id,
+        profileId,
+        segmentId,
         cleanBody,
         JSON.stringify(tags),
         now,
-        noteId,
-        profileId
+        now
       );
-      const updated = (await this.getNotes(profileId, segmentId)).find((n) => n.id === noteId);
-      if (updated) return updated;
-    }
-
-    const id = `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    await priv.runAsync(
-      'INSERT INTO notes (id, profile_id, segment_id, body, tags_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      id,
-      profileId,
-      segmentId,
-      cleanBody,
-      JSON.stringify(tags),
-      now,
-      now
-    );
-    return { id, profileId, segmentId, body: cleanBody, tags, createdAt: now, updatedAt: now };
+      return { id, profileId, segmentId, body: cleanBody, tags, createdAt: now, updatedAt: now };
+    });
   }
 
   async deleteNote(profileId: string, noteId: string): Promise<void> {
-    const { priv } = this.ensureDbs();
-    await priv.runAsync('DELETE FROM notes WHERE profile_id = ? AND id = ?', profileId, noteId);
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      await priv.runAsync('DELETE FROM notes WHERE profile_id = ? AND id = ?', profileId, noteId);
+    });
   }
 
   async getReadingProgress(
@@ -909,23 +996,25 @@ export class SqliteRepository implements AppRepository {
   }
 
   async saveReadingProgress(progress: ReadingProgress): Promise<void> {
-    const { priv } = this.ensureDbs();
-    await priv.runAsync(
-      `INSERT INTO reading_progress (profile_id, work_id, edition_id, segment_id, offset, mode, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(profile_id, work_id, mode) DO UPDATE SET
-         edition_id = excluded.edition_id,
-         segment_id = excluded.segment_id,
-         offset = excluded.offset,
-         updated_at = excluded.updated_at`,
-      progress.profileId,
-      progress.workId,
-      progress.editionId,
-      progress.segmentId,
-      progress.offset,
-      progress.mode,
-      progress.updatedAt
-    );
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      await priv.runAsync(
+        `INSERT INTO reading_progress (profile_id, work_id, edition_id, segment_id, offset, mode, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(profile_id, work_id, mode) DO UPDATE SET
+           edition_id = excluded.edition_id,
+           segment_id = excluded.segment_id,
+           offset = excluded.offset,
+           updated_at = excluded.updated_at`,
+        progress.profileId,
+        progress.workId,
+        progress.editionId,
+        progress.segmentId,
+        progress.offset,
+        progress.mode,
+        progress.updatedAt
+      );
+    });
   }
 
   async recordReadingEvent(params: {
@@ -936,38 +1025,40 @@ export class SqliteRepository implements AppRepository {
     dwellMs: number;
     isManual?: boolean;
   }): Promise<boolean> {
-    const { priv } = this.ensureDbs();
-    const existingRows = await priv.getAllAsync<{ segment_id: string; local_day: string; mode: string }>(
-      'SELECT segment_id, local_day, mode FROM reading_events WHERE profile_id = ? AND local_day = ?',
-      params.profileId,
-      params.localDay
-    );
-    const existingKeys = new Set(existingRows.map((r) => `${r.segment_id}::${r.local_day}::${r.mode}`));
-    if (
-      !shouldRecordReadingEvent({
-        dwellMs: params.dwellMs,
-        isManual: params.isManual,
-        existingKeys,
-        segmentId: params.segmentId,
-        localDay: params.localDay,
-        mode: params.mode,
-      })
-    ) {
-      return false;
-    }
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      const existingRows = await priv.getAllAsync<{ segment_id: string; local_day: string; mode: string }>(
+        'SELECT segment_id, local_day, mode FROM reading_events WHERE profile_id = ? AND local_day = ?',
+        params.profileId,
+        params.localDay
+      );
+      const existingKeys = new Set(existingRows.map((r) => `${r.segment_id}::${r.local_day}::${r.mode}`));
+      if (
+        !shouldRecordReadingEvent({
+          dwellMs: params.dwellMs,
+          isManual: params.isManual,
+          existingKeys,
+          segmentId: params.segmentId,
+          localDay: params.localDay,
+          mode: params.mode,
+        })
+      ) {
+        return false;
+      }
 
-    const id = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    await priv.runAsync(
-      'INSERT OR IGNORE INTO reading_events (id, profile_id, segment_id, local_day, mode, dwell_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      id,
-      params.profileId,
-      params.segmentId,
-      params.localDay,
-      params.mode,
-      params.dwellMs,
-      new Date().toISOString()
-    );
-    return true;
+      const id = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      await priv.runAsync(
+        'INSERT OR IGNORE INTO reading_events (id, profile_id, segment_id, local_day, mode, dwell_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id,
+        params.profileId,
+        params.segmentId,
+        params.localDay,
+        params.mode,
+        params.dwellMs,
+        new Date().toISOString()
+      );
+      return true;
+    });
   }
 
   async getReadingEvents(profileId: string): Promise<ReadingEvent[]> {
@@ -1036,7 +1127,7 @@ export class SqliteRepository implements AppRepository {
     };
   }
 
-  async startPlan(profileId: string, planId: string): Promise<PlanProgress> {
+  private async ensurePlanProgressInternal(profileId: string, planId: string): Promise<PlanProgress> {
     const existing = await this.getPlanProgress(profileId, planId);
     if (existing) return existing;
     const { priv } = this.ensureDbs();
@@ -1060,24 +1151,30 @@ export class SqliteRepository implements AppRepository {
     return created;
   }
 
+  async startPlan(profileId: string, planId: string): Promise<PlanProgress> {
+    return this.runWriteSerialized(() => this.ensurePlanProgressInternal(profileId, planId));
+  }
+
   async completePlanDay(
     profileId: string,
     planId: string,
     dayNumber: number,
     segmentIds: string[]
   ): Promise<PlanProgress> {
-    const prog = await this.startPlan(profileId, planId);
-    const days = Array.from(new Set([...prog.completedDays, dayNumber]));
-    const segs = Array.from(new Set([...prog.completedSegmentIds, ...segmentIds]));
-    const { priv } = this.ensureDbs();
-    await priv.runAsync(
-      'UPDATE plan_progress SET completed_days_json = ?, completed_segment_ids_json = ? WHERE profile_id = ? AND plan_id = ?',
-      JSON.stringify(days),
-      JSON.stringify(segs),
-      profileId,
-      planId
-    );
-    return { ...prog, completedDays: days, completedSegmentIds: segs };
+    return this.runWriteSerialized(async () => {
+      const prog = await this.ensurePlanProgressInternal(profileId, planId);
+      const days = Array.from(new Set([...prog.completedDays, dayNumber]));
+      const segs = Array.from(new Set([...prog.completedSegmentIds, ...segmentIds]));
+      const { priv } = this.ensureDbs();
+      await priv.runAsync(
+        'UPDATE plan_progress SET completed_days_json = ?, completed_segment_ids_json = ? WHERE profile_id = ? AND plan_id = ?',
+        JSON.stringify(days),
+        JSON.stringify(segs),
+        profileId,
+        planId
+      );
+      return { ...prog, completedDays: days, completedSegmentIds: segs };
+    });
   }
 
   async updatePlanReminder(
@@ -1087,17 +1184,19 @@ export class SqliteRepository implements AppRepository {
     hour: number,
     minute: number
   ): Promise<PlanProgress> {
-    const prog = await this.startPlan(profileId, planId);
-    const { priv } = this.ensureDbs();
-    await priv.runAsync(
-      'UPDATE plan_progress SET reminder_enabled = ?, reminder_hour = ?, reminder_minute = ? WHERE profile_id = ? AND plan_id = ?',
-      enabled ? 1 : 0,
-      hour,
-      minute,
-      profileId,
-      planId
-    );
-    return { ...prog, reminderEnabled: enabled, reminderHour: hour, reminderMinute: minute };
+    return this.runWriteSerialized(async () => {
+      const prog = await this.ensurePlanProgressInternal(profileId, planId);
+      const { priv } = this.ensureDbs();
+      await priv.runAsync(
+        'UPDATE plan_progress SET reminder_enabled = ?, reminder_hour = ?, reminder_minute = ? WHERE profile_id = ? AND plan_id = ?',
+        enabled ? 1 : 0,
+        hour,
+        minute,
+        profileId,
+        planId
+      );
+      return { ...prog, reminderEnabled: enabled, reminderHour: hour, reminderMinute: minute };
+    });
   }
 
   async getSettings(): Promise<AppSettings> {
@@ -1106,16 +1205,22 @@ export class SqliteRepository implements AppRepository {
       "SELECT value_json FROM settings WHERE key = 'app_settings'"
     );
     if (!row) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(row.value_json) as Partial<AppSettings>) };
+    try {
+      return sanitizeAppSettings(JSON.parse(row.value_json), DEFAULT_SETTINGS);
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
   }
 
   async saveSettings(settings: AppSettings): Promise<void> {
-    const { priv } = this.ensureDbs();
-    await priv.runAsync(
-      `INSERT INTO settings (key, value_json) VALUES ('app_settings', ?)
-       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
-      JSON.stringify(settings)
-    );
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      await priv.runAsync(
+        `INSERT INTO settings (key, value_json) VALUES ('app_settings', ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+        JSON.stringify(settings)
+      );
+    });
   }
 
   async exportPersonalData(profileId: string): Promise<PersonalDataBackup> {
@@ -1151,97 +1256,98 @@ export class SqliteRepository implements AppRepository {
   }
 
   async importPersonalData(backup: PersonalDataBackup): Promise<void> {
-    if (!backup || typeof backup !== 'object' || typeof backup.profileId !== 'string') {
-      throw new Error('올바른 백업 JSON 형식이 아닙니다.');
-    }
-    const { priv } = this.ensureDbs();
-    const pid = backup.profileId;
-    await priv.withTransactionAsync(async () => {
-      await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ?', pid);
-      await priv.runAsync('DELETE FROM notes WHERE profile_id = ?', pid);
-      await priv.runAsync('DELETE FROM reading_progress WHERE profile_id = ?', pid);
-      await priv.runAsync('DELETE FROM reading_events WHERE profile_id = ?', pid);
-      await priv.runAsync('DELETE FROM plan_progress WHERE profile_id = ?', pid);
+    // Strictly validate full backup schema BEFORE opening any transaction or deleting existing rows
+    const validated = validatePersonalDataBackup(backup, DEFAULT_SETTINGS);
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      const pid = validated.profileId;
+      await priv.withTransactionAsync(async () => {
+        await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ?', pid);
+        await priv.runAsync('DELETE FROM notes WHERE profile_id = ?', pid);
+        await priv.runAsync('DELETE FROM reading_progress WHERE profile_id = ?', pid);
+        await priv.runAsync('DELETE FROM reading_events WHERE profile_id = ?', pid);
+        await priv.runAsync('DELETE FROM plan_progress WHERE profile_id = ?', pid);
 
-      for (const bm of backup.bookmarks ?? []) {
-        await priv.runAsync(
-          'INSERT OR IGNORE INTO bookmarks (profile_id, segment_id, edition_id, folder, created_at) VALUES (?, ?, ?, ?, ?)',
-          bm.profileId,
-          bm.segmentId,
-          bm.editionId,
-          bm.folder,
-          bm.createdAt
-        );
-      }
-      for (const n of backup.notes ?? []) {
-        await priv.runAsync(
-          'INSERT OR REPLACE INTO notes (id, profile_id, segment_id, body, tags_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          n.id,
-          n.profileId,
-          n.segmentId,
-          normalizeNfc(n.body),
-          JSON.stringify(n.tags ?? []),
-          n.createdAt,
-          n.updatedAt
-        );
-      }
-      for (const p of backup.readingProgress ?? []) {
-        await priv.runAsync(
-          'INSERT OR REPLACE INTO reading_progress (profile_id, work_id, edition_id, segment_id, offset, mode, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          p.profileId,
-          p.workId,
-          p.editionId,
-          p.segmentId,
-          p.offset,
-          p.mode,
-          p.updatedAt
-        );
-      }
-      for (const e of backup.readingEvents ?? []) {
-        await priv.runAsync(
-          'INSERT OR IGNORE INTO reading_events (id, profile_id, segment_id, local_day, mode, dwell_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          e.id,
-          e.profileId,
-          e.segmentId,
-          e.localDay,
-          e.mode,
-          e.dwellMs,
-          e.createdAt
-        );
-      }
-      for (const pp of backup.planProgress ?? []) {
-        await priv.runAsync(
-          `INSERT OR REPLACE INTO plan_progress (profile_id, plan_id, started_at, completed_days_json, completed_segment_ids_json, reminder_enabled, reminder_hour, reminder_minute)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          pp.profileId,
-          pp.planId,
-          pp.startedAt,
-          JSON.stringify(pp.completedDays ?? []),
-          JSON.stringify(pp.completedSegmentIds ?? []),
-          pp.reminderEnabled ? 1 : 0,
-          pp.reminderHour,
-          pp.reminderMinute
-        );
-      }
-      if (backup.settings) {
+        for (const bm of validated.bookmarks) {
+          await priv.runAsync(
+            'INSERT OR IGNORE INTO bookmarks (profile_id, segment_id, edition_id, folder, created_at) VALUES (?, ?, ?, ?, ?)',
+            bm.profileId,
+            bm.segmentId,
+            bm.editionId,
+            bm.folder,
+            bm.createdAt
+          );
+        }
+        for (const n of validated.notes) {
+          await priv.runAsync(
+            'INSERT OR REPLACE INTO notes (id, profile_id, segment_id, body, tags_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            n.id,
+            n.profileId,
+            n.segmentId,
+            normalizeNfc(n.body),
+            JSON.stringify(n.tags),
+            n.createdAt,
+            n.updatedAt
+          );
+        }
+        for (const p of validated.readingProgress) {
+          await priv.runAsync(
+            'INSERT OR REPLACE INTO reading_progress (profile_id, work_id, edition_id, segment_id, offset, mode, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            p.profileId,
+            p.workId,
+            p.editionId,
+            p.segmentId,
+            p.offset,
+            p.mode,
+            p.updatedAt
+          );
+        }
+        for (const e of validated.readingEvents) {
+          await priv.runAsync(
+            'INSERT OR IGNORE INTO reading_events (id, profile_id, segment_id, local_day, mode, dwell_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            e.id,
+            e.profileId,
+            e.segmentId,
+            e.localDay,
+            e.mode,
+            e.dwellMs,
+            e.createdAt
+          );
+        }
+        for (const pp of validated.planProgress) {
+          await priv.runAsync(
+            `INSERT OR REPLACE INTO plan_progress (profile_id, plan_id, started_at, completed_days_json, completed_segment_ids_json, reminder_enabled, reminder_hour, reminder_minute)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            pp.profileId,
+            pp.planId,
+            pp.startedAt,
+            JSON.stringify(pp.completedDays),
+            JSON.stringify(pp.completedSegmentIds),
+            pp.reminderEnabled ? 1 : 0,
+            pp.reminderHour,
+            pp.reminderMinute
+          );
+        }
         await priv.runAsync(
           `INSERT INTO settings (key, value_json) VALUES ('app_settings', ?)
            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
-          JSON.stringify({ ...DEFAULT_SETTINGS, ...backup.settings })
+          JSON.stringify(validated.settings)
         );
-      }
+      });
     });
   }
 
   async deleteAllPersonalData(profileId: string): Promise<void> {
-    const { priv } = this.ensureDbs();
-    await priv.withTransactionAsync(async () => {
-      await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ?', profileId);
-      await priv.runAsync('DELETE FROM notes WHERE profile_id = ?', profileId);
-      await priv.runAsync('DELETE FROM reading_progress WHERE profile_id = ?', profileId);
-      await priv.runAsync('DELETE FROM reading_events WHERE profile_id = ?', profileId);
-      await priv.runAsync('DELETE FROM plan_progress WHERE profile_id = ?', profileId);
-      await priv.runAsync("DELETE FROM settings WHERE key = 'app_settings'");
+    return this.runWriteSerialized(async () => {
+      const { priv } = this.ensureDbs();
+      await priv.withTransactionAsync(async () => {
+        await priv.runAsync('DELETE FROM bookmarks WHERE profile_id = ?', profileId);
+        await priv.runAsync('DELETE FROM notes WHERE profile_id = ?', profileId);
+        await priv.runAsync('DELETE FROM reading_progress WHERE profile_id = ?', profileId);
+        await priv.runAsync('DELETE FROM reading_events WHERE profile_id = ?', profileId);
+        await priv.runAsync('DELETE FROM plan_progress WHERE profile_id = ?', profileId);
+        await priv.runAsync("DELETE FROM settings WHERE key = 'app_settings'");
+      });
     });
   }
 }

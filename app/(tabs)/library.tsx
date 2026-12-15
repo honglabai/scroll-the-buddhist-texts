@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -53,6 +53,7 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[] | null>(null);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const searchSeqRef = useRef(0);
 
   const libraryHeroSource = resolvePageArtwork('library', settings).source;
   const primaryWork = currentWork ?? works[0] ?? null;
@@ -92,24 +93,32 @@ export default function LibraryScreen() {
   }, [appLanguage, bookmarks, feedItemBySegId]);
 
   useEffect(() => {
-    if (!query.trim()) return;
+    const trimmed = query.trim();
+    const seq = ++searchSeqRef.current;
+    if (!trimmed) return;
     let cancelled = false;
-    search(query).then((found) => {
-      if (!cancelled) setResults(found);
-    });
+    search(trimmed)
+      .then((found) => {
+        if (!cancelled && seq === searchSeqRef.current) {
+          setResults(found);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && seq === searchSeqRef.current) {
+          setResults([]);
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [appLanguage, query, search]);
 
-  const handleSearch = async (text: string) => {
+  const handleSearch = (text: string) => {
     setQuery(text);
     if (!text.trim()) {
+      searchSeqRef.current += 1;
       setResults(null);
-      return;
     }
-    const found = await search(text);
-    setResults(found);
   };
 
   const renderHighlighted = (text: string, q: string) => {

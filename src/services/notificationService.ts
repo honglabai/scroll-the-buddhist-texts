@@ -26,7 +26,7 @@ export function showWebVerseNotification(params: { title: string; body: string; 
     new window.Notification(params.title, {
       body: params.body,
       tag: params.tag ?? 'maeumgongdeok-verse-alarm',
-      icon: '/icons/icon-192.png',
+      icon: '/icon-192.png',
     });
     return true;
   } catch {
@@ -133,5 +133,14 @@ export async function cancelVerseAlarmNotification(alarmId: string): Promise<voi
     await Notifications.cancelScheduledNotificationAsync(`verse-alarm-${alarmId}`);
   } catch {
     // Ignore if not scheduled
+  }
+}
+
+export async function cancelAllScheduledAppNotifications(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {
+    // Ignore if notifications API unavailable
   }
 }

@@ -70,6 +70,8 @@ export default function MyScreen() {
     exportBackup,
     importBackup,
     wipeAllPersonalData,
+    storageError,
+    clearStorageError,
   } = useApp();
 
   const flags = useMemo(() => getFeatureFlags(), []);
@@ -120,10 +122,23 @@ export default function MyScreen() {
     }
   };
 
+  const executeWipe = async () => {
+    try {
+      await wipeAllPersonalData();
+      setStatusMessage(strings.my.wipedMsg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : strings.my.restoreFailTitle;
+      setStatusMessage(msg);
+      if (Platform.OS !== 'web') {
+        Alert.alert(strings.my.wipeConfirmTitle, msg);
+      }
+    }
+  };
+
   const handleWipe = () => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       if (window.confirm(strings.my.wipeConfirmBody)) {
-        wipeAllPersonalData().then(() => setStatusMessage(strings.my.wipedMsg));
+        void executeWipe();
       }
       return;
     }
@@ -132,7 +147,9 @@ export default function MyScreen() {
       {
         text: strings.my.confirmDelete,
         style: 'destructive',
-        onPress: () => wipeAllPersonalData().then(() => setStatusMessage(strings.my.wipedMsg)),
+        onPress: () => {
+          void executeWipe();
+        },
       },
     ]);
   };
@@ -178,10 +195,17 @@ export default function MyScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: 32 + Math.max(insets.bottom, 0) }]}
         showsVerticalScrollIndicator={false}
       >
-        {statusMessage && (
+        {(statusMessage || storageError) && (
           <View style={[styles.banner, { borderColor: palette.coral }]}>
-            <Text style={{ color: palette.textPrimary, fontSize: 13, flex: 1 }}>{statusMessage}</Text>
-            <Pressable onPress={() => setStatusMessage(null)}>
+            <Text style={{ color: palette.textPrimary, fontSize: 13, flex: 1 }}>
+              {storageError ?? statusMessage}
+            </Text>
+            <Pressable
+              onPress={() => {
+                setStatusMessage(null);
+                clearStorageError();
+              }}
+            >
               <Ionicons name="close" size={18} color={palette.textPrimary} />
             </Pressable>
           </View>

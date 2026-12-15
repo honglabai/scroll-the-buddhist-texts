@@ -179,6 +179,34 @@ async function loadStudioManifest(lang: 'ko' | 'en' = 'ko'): Promise<Set<string>
 }
 
 /**
+ * Checks synchronously whether a studio MP3 is already cached on local native storage.
+ * Allows offline playback after app restart without requiring a remote manifest fetch.
+ */
+function findExistingLocalCachedStudioUri(lang: 'ko' | 'en', fileName: string): string | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fsMod = require('expo-file-system') as {
+      Directory?: new (...uris: unknown[]) => { exists: boolean };
+      File?: new (...uris: unknown[]) => { exists: boolean; size: number; uri: string };
+      Paths?: { cache: unknown };
+    };
+    if (!fsMod?.Directory || !fsMod?.File || !fsMod?.Paths?.cache) {
+      return null;
+    }
+    const dir = new fsMod.Directory(fsMod.Paths.cache, 'tts-audio', lang);
+    if (!dir.exists) return null;
+    const targetFile = new fsMod.File(dir, fileName);
+    if (targetFile.exists && targetFile.size > 1024) {
+      return targetFile.uri;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Downloads a small (~45KB) studio MP3 to the device cache before ExoPlayer plays it.
  * Playing from local file:// eliminates HTTP EOF buffering stalls that cause last-word
  * stutter/muting over Bluetooth A2DP during meditation.
@@ -189,6 +217,9 @@ async function resolveLocalCachedStudioUri(
   remoteUrl: string
 ): Promise<string> {
   if (Platform.OS === 'web') return remoteUrl;
+
+  const existingLocal = findExistingLocalCachedStudioUri(lang, fileName);
+  if (existingLocal) return existingLocal;
 
   const cacheKey = `${lang}:${fileName}`;
   const existingDownload = inflightNativeCacheDownloads.get(cacheKey);
@@ -468,6 +499,7 @@ export function computeNativeStudioRate(userRate: number, profile: TtsToneProfil
 }
 
 async function tryPlayNativeStudioAudio(params: {
+  sessionId: number;
   segmentId?: string;
   lang: 'ko' | 'pi' | 'zh' | 'en';
   preferStudioAudio?: boolean;
@@ -478,6 +510,7 @@ async function tryPlayNativeStudioAudio(params: {
   onStopped?: () => void;
   onError?: (err: Error) => void;
 }): Promise<boolean> {
+  const { sessionId } = params;
   if (
     Platform.OS === 'web' ||
     !params.segmentId ||
@@ -491,19 +524,28 @@ async function tryPlayNativeStudioAudio(params: {
   if (!mod) return false;
 
   const studioLang: 'ko' | 'en' = params.lang;
-  const files = await loadStudioManifest(studioLang);
   const fileName = `${params.segmentId}.mp3`;
-  if (!files.has(fileName)) {
-    return false;
+  const remoteUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
+
+  // Check local device cache FIRST so cached studio narrations work 100% offline after app restart
+  const cachedLocalUri = findExistingLocalCachedStudioUri(studioLang, fileName);
+  if (!cachedLocalUri) {
+    const files = await loadStudioManifest(studioLang);
+    if (sessionId !== activeSpeechSessionId) {
+      return false;
+    }
+    if (!files.has(fileName)) {
+      return false;
+    }
   }
 
-  const remoteUrl = `${getStudioLangBaseUrl(studioLang)}/${fileName}`;
   const profile = getToneProfile(params.tone);
-  const sessionId = ++activeSpeechSessionId;
 
   const [audioModeOk, playbackUri] = await Promise.all([
     ensureNativeAudioMode(),
-    resolveLocalCachedStudioUri(studioLang, fileName, remoteUrl),
+    cachedLocalUri
+      ? Promise.resolve(cachedLocalUri)
+      : resolveLocalCachedStudioUri(studioLang, fileName, remoteUrl),
   ]);
   if (!audioModeOk || sessionId !== activeSpeechSessionId) {
     return false;
@@ -628,6 +670,7 @@ async function tryPlayNativeStudioAudio(params: {
 }
 
 async function tryPlayStudioAudio(params: {
+  sessionId: number;
   segmentId?: string;
   lang: 'ko' | 'pi' | 'zh' | 'en';
   preferStudioAudio?: boolean;
@@ -642,6 +685,7 @@ async function tryPlayStudioAudio(params: {
     return tryPlayNativeStudioAudio(params);
   }
 
+  const { sessionId } = params;
   if (
     typeof window === 'undefined' ||
     typeof Audio === 'undefined' ||
@@ -654,6 +698,9 @@ async function tryPlayStudioAudio(params: {
 
   const studioLang: 'ko' | 'en' = params.lang;
   const files = await loadStudioManifest(studioLang);
+  if (sessionId !== activeSpeechSessionId) {
+    return false;
+  }
   const fileName = `${params.segmentId}.mp3`;
   if (!files.has(fileName)) {
     return false;
@@ -686,6 +733,7 @@ async function tryPlayStudioAudio(params: {
     }
 
     audio.onended = () => {
+      if (sessionId !== activeSpeechSessionId) return;
       clearStudioFadeTimer();
       activeAudioEl = null;
       if (params.bgmDucking === true) {
@@ -694,6 +742,7 @@ async function tryPlayStudioAudio(params: {
       params.onDone?.();
     };
     audio.onerror = () => {
+      if (sessionId !== activeSpeechSessionId) return;
       clearStudioFadeTimer();
       activeAudioEl = null;
       if (params.bgmDucking === true) {
@@ -705,11 +754,26 @@ async function tryPlayStudioAudio(params: {
     audio.volume = 0.03;
     activeAudioEl = audio;
     await audio.play();
+    if (sessionId !== activeSpeechSessionId) {
+      if (activeAudioEl === audio) {
+        stopStudioAudio();
+      } else {
+        try {
+          audio.pause();
+        } catch {
+          // Ignore pause errors on superseded element
+        }
+      }
+      bgmController.setDucked(false);
+      return false;
+    }
     rampStudioVolume(audio, 0.94, 60);
     return true;
   } catch {
-    stopStudioAudio();
-    bgmController.setDucked(false);
+    if (sessionId === activeSpeechSessionId) {
+      stopStudioAudio();
+      bgmController.setDucked(false);
+    }
     return false;
   }
 }
@@ -831,14 +895,23 @@ export async function speakSegment(params: {
 
   try {
     await stopSpeaking();
+    // Issue a cancellation token immediately before any async manifest/cache/voice lookup
+    // so calling stopSpeaking() or starting another utterance cancels in-flight requests cleanly.
+    const sessionId = ++activeSpeechSessionId;
 
-    // 1. Prefer pre-generated studio low-baritone MP3 when listed in manifest.json (Web & Native)
-    if (await tryPlayStudioAudio(params)) {
+    // 1. Prefer pre-generated studio low-baritone MP3 (local cache first, then manifest.json)
+    if (await tryPlayStudioAudio({ ...params, sessionId })) {
       return { started: true };
+    }
+    if (sessionId !== activeSpeechSessionId) {
+      return { started: false };
     }
 
     // 2. Fallback to device/browser TTS tuned to low-baritone male delivery
     const voices = await Speech.getAvailableVoicesAsync().catch(() => [] as Speech.Voice[]);
+    if (sessionId !== activeSpeechSessionId) {
+      return { started: false };
+    }
     const targetLang = languageMap[params.lang] ?? (isEn ? 'en-US' : 'ko-KR');
     const langPrefix = targetLang.slice(0, 2);
     const hasVoice =
@@ -862,7 +935,6 @@ export async function speakSegment(params: {
     const speechLanguage = Platform.OS === 'android' ? langPrefix : targetLang;
     const speechPitch = Platform.OS === 'android' ? Math.max(0.72, profile.fallbackPitch) : profile.fallbackPitch;
     const clauses = splitDharmaClauses(params.text, profile);
-    const sessionId = ++activeSpeechSessionId;
 
     if (params.bgmDucking === true) {
       bgmController.setDucked(true);

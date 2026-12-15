@@ -54,6 +54,7 @@ export interface AppRepository {
   getSegmentsByTopic(topic: string): Promise<Segment[]>;
   getSegmentById(segmentId: string): Promise<Segment | undefined>;
   getSegmentText(segmentId: string, editionId: string): Promise<SegmentText | undefined>;
+  getSegmentTextsForEdition(editionId: string): Promise<Map<string, SegmentText>>;
   getOriginalTextForSegment(
     segmentId: string,
     workId: string
@@ -112,4 +113,5 @@ export interface AppRepository {
   exportPersonalData(profileId: string): Promise<PersonalDataBackup>;
   importPersonalData(backup: PersonalDataBackup): Promise<void>;
   deleteAllPersonalData(profileId: string): Promise<void>;
+  subscribeExternalChange?(listener: () => void): () => void;
 }
